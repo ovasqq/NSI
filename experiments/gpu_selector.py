@@ -1,0 +1,644 @@
+"""Compare GPU fragment selectors with fixed NeuGN, MLP and dynamic DFS."""
+
+import argparse
+from collections import Counter, defaultdict
+from contextlib import nullcontext
+from hashlib import sha256
+from itertools import combinations
+import json
+from math import isfinite, log1p
+from pathlib import Path
+from random import Random
+from statistics import median
+import sys
+import platform
+from time import perf_counter
+
+import numpy as np
+import torch
+from torch import nn
+from torch.nn import functional as F
+
+from data.loaders import load
+from experiments.deep_pruning import fingerprint
+from experiments.joint_search import (benchmark, compare_pilot, indexed_space, paired_summary,
+                                     rank_examples, run)
+from models.fragment import manual_fragment, proposals as connected_proposals
+from models.joint_dfs import Inference, JointModel, vertex_features
+from models.pruning_controller import checkpoint_digest
+from queries.storage import load_query_set
+from search.dynamic_dfs import dynamic_search
+from search.gpu_fragments import FRAGMENT_SIZE, FragmentCheck
+from search.nlf_index import NLFIndex
+from train.train_neugn import load_model
+
+RANKERS = ("neugn", "mlp", "dynamic")
+FAMILIES = tuple(FRAGMENT_SIZE)
+NEUGN_MAX_DEPTH = 10
+FEATURE_COUNT = 15
+
+
+def dump(path, payload):
+    path.write_text(json.dumps(payload, indent=2, default=str) + "\n")
+
+
+def query_id(item):
+    size, density, index, _ = item
+    return f"{size}_{density}_{index}"
+
+
+def split_queries(args):
+    sets = {"train": [], "validation": [], "test": []}
+    seen = set()
+    for size in args.sizes:
+        for density in ("dense", "sparse"):
+            path = args.query_dir / f"size{size}_{density}.json"
+            queries, metadata = load_query_set(path)
+            if metadata.get("graph") != args.graph:
+                raise ValueError(f"{path} does not belong to {args.graph}")
+            candidates = iter(enumerate(queries))
+            for split, count in zip(sets, (args.train_queries, args.validation_queries, args.queries), strict=True):
+                added = 0
+                for index, query in candidates:
+                    key = fingerprint(query)
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    sets[split].append((size, density, index, query))
+                    added += 1
+                    if added == count:
+                        break
+                if added != count:
+                    raise ValueError(f"{path}: need {count} distinct {split} queries, found {added}")
+    return sets
+
+
+def query_edges(space, fragment):
+    return tuple((i, j) for i, u in enumerate(fragment) for j in range(i + 1, len(fragment))
+                 if fragment[j] in space.q.adj_set[u])
+
+
+def proposals(space, domains, family, limit, budget):
+    """Generate a bounded list by starting at narrow residual vertices."""
+    widths = {u: len(values) for u, values in domains.items()}
+    order = sorted(domains, key=lambda u: (widths[u], u))
+    adj = space.q.adj_set
+
+    def with_work(fragment):
+        return fragment, FragmentCheck.work(family, [widths[u] for u in fragment])
+
+    if family == "triple":
+        narrow = tuple(sorted(order[:3]))
+        connected = (fragment for fragment in connected_proposals(space, domains, 2 * limit)
+                     if len(fragment) == 3)
+        alternatives = (tuple(sorted(group)) for group in combinations(order[:limit+2], 3))
+        options = dict.fromkeys((narrow, *connected))
+        for fragment in alternatives:
+            if len(options) >= limit:
+                break
+            options[fragment] = None
+        return [with_work(fragment) for fragment in list(options)[:limit]]
+
+    if family == "subset":
+        # A narrow prefix minimizes the work estimate for its size. Keep one
+        # such candidate for every feasible size before adding alternatives.
+        options = {}
+        max_size = 1
+        for size in range(2, len(order) + 1):
+            fragment, work = with_work(tuple(sorted(order[:size])))
+            options[fragment] = work
+            if work > budget:
+                break
+            max_size = size
+        density_order = sorted(order, key=lambda u: (-len(adj[u] & widths.keys()), widths[u], u))
+        alternate_orders = (density_order, order[1:] + order[:1], order[2:] + order[:2])
+        for size in range(max_size, 1, -1):
+            for alternative in alternate_orders:
+                if len(options) >= limit:
+                    return list(options.items())
+                fragment, work = with_work(tuple(sorted(alternative[:size])))
+                if work <= budget:
+                    options[fragment] = work
+        return list(options.items())
+
+    def adjacent(u):
+        return sorted(adj[u] & widths.keys(), key=lambda v: (widths[v], v))
+
+    options = {}
+    for u in order:
+        neighbors = adjacent(u)
+        if family == "edge":
+            candidates = (tuple(sorted((u, v))) for v in neighbors[:limit])
+        elif family in ("star", "injective_star"):
+            candidates = ((u, *neighbors),) if len(neighbors) >= 3 else ()
+        else:
+            candidates = (tuple(sorted((u, a, b))) for a, b in combinations(neighbors[:limit], 2)
+                          if b in adj[a])
+        for fragment in candidates:
+            if fragment in options:
+                continue
+            _, work = with_work(fragment)
+            options[fragment] = work
+            if len(options) >= limit:
+                return list(options.items())
+    return list(options.items())
+
+
+def features(space, domains, fragment, work):
+    order = [len(domains[u]) for u in fragment]
+    widths = sorted(order)
+    graph_degree = [int(space.q.degree[u]) for u in fragment]
+    shrink = [len(domains[u]) / max(1, len(space.cand_set[u])) for u in fragment]
+    leading = [log1p(width) for width in order[:4]]
+    size = len(fragment)
+    edges = len(query_edges(space, fragment))
+    return [len(domains) / space.q.n, log1p(work), log1p(sum(widths)),
+            log1p(widths[0]), log1p(widths[-1]), log1p(sum(graph_degree)), min(shrink),
+            max(shrink), log1p(size), log1p(edges), 2. * edges / (size * (size - 1)),
+            *leading, *([0.] * (4 - len(leading)))]
+
+
+def verify(checker, family, tasks, triangle_kernel="matrix", *, subset_refinement=True, stats=None):
+    domains = [tuple(state[u] for u in fragment) for space, state, fragment in tasks]
+    edges = ([query_edges(space, fragment) for space, _, fragment in tasks]
+             if family in ("triple", "subset") else None)
+    return checker(family, domains, triangle_kernel=triangle_kernel, required_edges=edges,
+                   subset_refinement=subset_refinement, stats=stats)
+
+
+class Policy:
+    def __init__(self, family, checker, args, parameter, model=None, kernel="matrix", *,
+                 check_family=None, subset_refinement=True):
+        self.family, self.checker = family, checker
+        self.limit, self.events = args.proposals, args.decision_events
+        self.parameter, self.model, self.kernel = parameter, model, kernel
+        self.check_family = check_family or family
+        self.subset_refinement = subset_refinement
+        self.min_size = FRAGMENT_SIZE[family]
+        self.records = []
+
+    def __call__(self, space, domains, anchor, stats):
+        start = perf_counter()
+        options = proposals(space, domains, self.family, self.limit, self.checker.budget)
+        eligible = [(fragment, work) for fragment, work in options if work <= self.checker.budget]
+        fragment = None
+        score = None
+        decision = "no_fragment" if not options else "over_budget" if not eligible else "threshold"
+        if eligible and self.model is None:
+            affordable = [(f, w) for f, w in eligible if w <= self.parameter * self.checker.budget]
+            if affordable and self.family == "triple":
+                fragment = manual_fragment(space, domains, [f for f, _ in affordable])
+            elif affordable and self.family == "subset":
+                fragment, _ = min(affordable, key=lambda row: (-len(row[0]), -len(query_edges(space, row[0])),
+                                                                row[1], row[0]))
+            elif affordable:
+                fragment, _ = min(affordable, key=lambda row: (row[1], row[0]))
+        if eligible and self.model is not None:
+            first_weight, first_bias, last_weight, last_bias = self.model
+            matrix = np.asarray([features(space, domains, f, w) for f, w in eligible], dtype=np.float32)
+            scores = (np.maximum(matrix @ first_weight.T + first_bias, 0.) @ last_weight.T + last_bias).ravel()
+            best = int(scores.argmax())
+            score = float(scores[best])
+            if score > self.parameter:
+                fragment = eligible[best][0]
+        decision_seconds = perf_counter() - start
+        depth = space.q.n - len(domains)
+        stats["decisions"] += 1
+        stats["decision_seconds"] += decision_seconds
+        stats["decision_max_seconds"] = max(stats["decision_max_seconds"], decision_seconds)
+        stats[f"decisions_depth_{depth}"] += 1
+        check_seconds = 0.
+        if fragment is None:
+            stats["skips"] += 1
+            stats[f"skip_{decision}"] += 1
+            stats[f"skip_depth_{depth}"] += 1
+        else:
+            tick = perf_counter()
+            supported, = verify(self.checker, self.check_family, [(space, domains, fragment)], self.kernel,
+                                subset_refinement=self.subset_refinement, stats=stats)
+            check_seconds = perf_counter() - tick
+            decision = "contradiction" if supported is False else "unknown" if supported is None else "supported"
+            stats[f"check_{self.family}"] += 1
+            stats["checker_calls"] += 1
+            stats["check_seconds"] += check_seconds
+            stats["check_max_seconds"] = max(stats["check_max_seconds"], check_seconds)
+            stats[f"check_depth_{depth}"] += 1
+            stats[f"check_size_{len(fragment)}"] += 1
+            stats[decision] += 1
+            if supported is False:
+                stats[f"proved_{self.family}"] += 1
+                stats[f"proved_depth_{depth}"] += 1
+                stats[f"proved_size_{len(fragment)}"] += 1
+            if supported is None:
+                stats[f"unknown_{self.family}"] += 1
+        if self.events:
+            self.records.append(dict(depth=depth, options=len(options), eligible=len(eligible),
+                                     fragment=fragment, score=score, decision=decision,
+                                     selector_seconds=decision_seconds, checker_seconds=check_seconds))
+        return decision == "contradiction"
+
+
+def run_ranker(space, teacher, data, args, ranker, *, graph_model, policy=None, observe=None):
+    rank_events = [] if args.decision_events else None
+    if policy is not None:
+        policy.records.clear()
+    if ranker == "dynamic":
+        result = dynamic_search(space, args, False, policy=policy, observe=observe, profile=True,
+                                rank_events=rank_events)
+    else:
+        def collect(_representation, frame, depth, step):
+            return observe(frame.domains, depth, step)
+        mode = "neugn_forward" if ranker == "neugn" else "joint_graph_rank"
+        result = run(space, teacher, data, args, mode, graph_model=graph_model, rank_all_depths=False,
+                     triple_policy=policy, observe=None if observe is None else collect,
+                     observe_anchor=False, measure_first_match=True, store_embedding=True,
+                     rank_events=rank_events)
+    for field in ("rank_calls", "rank_seconds", "rank_setup_seconds", "state_seconds", "cut_empty", "direct_cuts", "decisions",
+                  "decision_seconds", "decision_max_seconds", "skips", "checker_calls", "check_seconds",
+                  "check_max_seconds", "supported", "contradiction", "unknown"):
+        result.setdefault(field, 0)
+    result.update(selector_calls=result["decisions"], selector_seconds=result["decision_seconds"],
+                  selector_mean_seconds=(result["decision_seconds"] / result["decisions"]
+                                         if result["decisions"] else None),
+                  rank_mean_seconds=(result["rank_seconds"] / result["rank_calls"]
+                                     if result["rank_calls"] else None),
+                  checker_mean_seconds=(result["check_seconds"] / result["checker_calls"]
+                                        if result["checker_calls"] else None))
+    if rank_events is not None:
+        result["rank_events"] = rank_events
+        result["decision_events"] = [] if policy is None else list(policy.records)
+    return result
+
+
+def train_ranker(items, index, data, args):
+    rng = Random(args.seed)
+    states, diffs, ids = [], [], []
+    with (args.out / "mlp_training_queries.jsonl").open("w", buffering=1) as stream:
+        for item in items:
+            start = perf_counter()
+            query = item[-1]
+            space = indexed_space(query.graph, index)
+            labeled = list(rank_examples(space, data, query.origin, rng, args.negatives))
+            key = query_id(item)
+            states.extend(row[1] for row in labeled)
+            diffs.extend(row[3] for row in labeled)
+            ids.extend([key] * len(labeled))
+            print(json.dumps(dict(query=key, pairs=len(labeled), label_seconds=perf_counter() - start)),
+                  file=stream)
+    if not states:
+        raise ValueError("No structural MLP rank pairs")
+    x = torch.as_tensor(np.asarray(states), device=args.train_device)
+    d = torch.as_tensor(np.asarray(diffs), device=args.train_device)
+    model = JointModel(x.shape[1], d.shape[1], 1).to(args.train_device)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=.003)
+    with (args.out / "mlp_training_epochs.jsonl").open("w", buffering=1) as stream:
+        order = np.random.default_rng(args.seed)
+        for epoch in range(1, args.rank_epochs + 1):
+            start = perf_counter()
+            for batch in np.array_split(order.permutation(len(x)), (len(x) + 127) // 128):
+                ranks, _ = model(x[batch])
+                loss = F.softplus(-(ranks * d[batch]).sum(1)).mean()
+                optimizer.zero_grad()
+                loss.backward()
+                optimizer.step()
+            with torch.no_grad():
+                margins = (model(x)[0] * d).sum(1)
+                losses = F.softplus(-margins).cpu().tolist()
+                correct = (margins > 0).cpu().tolist()
+            groups = defaultdict(list)
+            for key, item_loss, hit in zip(ids, losses, correct, strict=True):
+                groups[key].append((item_loss, hit))
+            print(json.dumps(dict(epoch=epoch, seconds=perf_counter() - start, pairs=len(x),
+                                  loss=sum(losses) / len(losses), pair_accuracy=sum(correct) / len(correct),
+                                  by_query={key: dict(pairs=len(rows), loss=sum(r[0] for r in rows) / len(rows),
+                                                      pair_accuracy=sum(r[1] for r in rows) / len(rows))
+                                            for key, rows in groups.items()})), file=stream)
+    torch.save(model.state_dict(), args.out / "structural_mlp.pt")
+    return Inference.from_model(model)
+
+
+def label_traces(items, split, ranker, index, teacher, data, graph_model, checker, args, families):
+    samples = defaultdict(list)
+    rng = Random(args.seed)
+    name = f"{split}_{ranker}"
+    with ((args.out / f"{name}_traces.jsonl").open("w", buffering=1) as traces,
+          (args.out / f"{name}_labels.jsonl").open("w", buffering=1) as labels):
+        for item in items:
+            key = query_id(item)
+            start = perf_counter()
+            space = indexed_space(item[-1].graph, index)
+            prep = perf_counter() - start
+            seen, pools = Counter(), defaultdict(list)
+
+            def observe(domains, depth, step):
+                seen[depth] += 1
+                pool = pools[depth]
+                slot = len(pool) if len(pool) < args.samples else rng.randrange(seen[depth])
+                if slot >= args.samples:
+                    return None
+                tick = perf_counter()
+                row = dict(domains=domains, depth=depth, entry_step=step)
+                if slot == len(pool):
+                    pool.append(row)
+                else:
+                    pool[slot] = row
+
+                def finish(end, complete):
+                    row.update(branch_steps=end - step, branch_seconds=perf_counter() - tick,
+                               complete=complete)
+                return finish
+
+            record = run_ranker(space, teacher, data, args, ranker, graph_model=graph_model, observe=observe)
+            rows = [row for pool in pools.values() for row in pool]
+            family_stats = {}
+            for family in families:
+                pending = []
+                skipped = 0
+                for row in rows:
+                    domains = row["domains"]
+                    if len(domains) < FRAGMENT_SIZE[family]:
+                        continue
+                    for fragment, work in proposals(space, domains, family, args.proposals, checker.budget):
+                        if work <= checker.budget:
+                            pending.append((row, fragment, work))
+                        else:
+                            skipped += 1
+                tick = perf_counter()
+                checker_stats = Counter()
+                outcomes = verify(checker, family, [(space, row["domains"], fragment)
+                                                    for row, fragment, _ in pending], stats=checker_stats)
+                elapsed = perf_counter() - tick
+                family_stats[family] = dict(labels=len(pending), over_budget=skipped,
+                                            contradictions=outcomes.count(False), unknown=outcomes.count(None),
+                                            gpu_batch_wall_seconds=elapsed, **checker_stats)
+                # Use endpoint-observed branch time as gross savings. The call cost is calibrated
+                # on full validation searches, where batch size and transfer costs match testing.
+                for (row, fragment, work), outcome in zip(pending, outcomes, strict=True):
+                    x = features(space, row["domains"], fragment, work)
+                    reward_ms = 1000 * row["branch_seconds"] if outcome is False else 0.
+                    samples[family].append((key, x, reward_ms))
+                    info = {name: value for name, value in row.items() if name != "domains"}
+                    print(json.dumps(dict(query=key, family=family, fragment=fragment, work=work,
+                                          features=x, supported=outcome, gross_savings_ms=reward_ms,
+                                          **info)), file=labels)
+            print(json.dumps(dict(query=key, prepare_seconds=prep, trace=record,
+                                  sampled_states=len(rows), visited_states=sum(seen.values()),
+                                  by_family=family_stats)), file=traces)
+    return samples
+
+
+def fit_model(rows, validation, args, ranker, family, stream):
+    if not rows:
+        print(json.dumps(dict(ranker=ranker, family=family, epoch=0, examples=0,
+                              status="no_eligible_training_fragments")), file=stream)
+        return (np.zeros((1, FEATURE_COUNT), dtype=np.float32), np.zeros(1, dtype=np.float32),
+                np.zeros((1, 1), dtype=np.float32), np.zeros(1, dtype=np.float32))
+
+    def dataset(records):
+        if not records:
+            return None
+        keys, inputs, rewards = zip(*records)
+        return (keys, torch.tensor(inputs, device=args.train_device),
+                torch.tensor(rewards, device=args.train_device).log1p())
+
+    def report(split):
+        if split is None:
+            return None
+        keys, inputs, rewards = split
+        with torch.no_grad():
+            error = F.smooth_l1_loss(model(inputs).flatten(), rewards, reduction="none").cpu().tolist()
+        groups = defaultdict(list)
+        for key, value in zip(keys, error, strict=True):
+            groups[key].append(value)
+        return dict(examples=len(error), loss=sum(error) / len(error),
+                    by_query={key: dict(examples=len(values), loss=sum(values) / len(values))
+                              for key, values in groups.items()})
+
+    train, heldout = dataset(rows), dataset(validation)
+    _, x, y = train
+    model = nn.Sequential(nn.Linear(x.shape[1], 24), nn.ReLU(), nn.Linear(24, 1)).to(args.train_device)
+    opt = torch.optim.AdamW(model.parameters(), lr=.003)
+    rng = np.random.default_rng(args.seed)
+    for epoch in range(1, args.selector_epochs + 1):
+        start = perf_counter()
+        for batch in np.array_split(rng.permutation(len(x)), (len(x) + 127) // 128):
+            loss = F.smooth_l1_loss(model(x[batch]).flatten(), y[batch])
+            opt.zero_grad()
+            loss.backward()
+            opt.step()
+        train_report, validation_report = report(train), report(heldout)
+        print(json.dumps(dict(epoch=epoch, ranker=ranker, family=family,
+                              seconds=perf_counter() - start, train=train_report,
+                              validation=validation_report)), file=stream)
+    torch.save(model.state_dict(), args.out / f"{ranker}_{family}_selector.pt")
+    return tuple(parameter.detach().cpu().numpy().copy() for parameter in model.parameters())
+
+
+def calibrate(items, index, teacher, data, args, graph_model, checker, families, learned):
+    modes = {f"{ranker}_base": (ranker, {}) for ranker in RANKERS}
+    candidates = {}
+    for ranker in RANKERS:
+        for family in families:
+            for kind, values, model in (
+                ("heuristic", args.heuristic_gates, None),
+                ("learned", args.learned_margins, learned[ranker, family]),
+            ):
+                names = {}
+                for value in values:
+                    tag = f"{ranker}_{family}_{kind}_{value:g}"
+                    names[tag] = value
+                    parameter = log1p(value) if model is not None else value
+                    modes[tag] = (ranker, dict(policy=Policy(family, checker, args, parameter, model)))
+                candidates[ranker, family, kind] = names
+    with torch.no_grad():
+        records = benchmark(items, modes, index, teacher, data, args, dict(graph_model=graph_model),
+                            args.out / "validation_search.jsonl", args.validation_repeats,
+                            solver=run_ranker)
+    summary = paired_summary(records, modes)
+    chosen, selected = {}, {}
+    for (ranker, family, kind), candidates_for_policy in candidates.items():
+        # First maximize coverage, then minimize summed latency, including attempts hitting a limit.
+        def priority(name):
+            stats = summary[name]
+            return -sum(stats["solved_by_repeat"]), stats["seconds"]
+        best = min(candidates_for_policy, key=priority)
+        name = f"{ranker}_{family}_{kind}"
+        chosen[name] = candidates_for_policy[best]
+        selected[name] = modes[best]
+    dump(args.out / "validation_summary.json", dict(chosen=chosen, summary=summary))
+    return chosen, selected
+
+
+def summarize(path, records, modes, families):
+    def profile(rows):
+        summary = paired_summary(rows, modes)
+        for name, entry in summary.items():
+            trials = [row[name] for row in rows]
+            elapsed = [median(t["seconds"] for t in runs) for runs in trials]
+            entry["p95_ms"] = float(np.quantile(elapsed, .95) * 1000)
+            for phase, time_field, count_field in (
+                ("rank", "rank_seconds", "rank_calls"),
+                ("selector", "selector_seconds", "selector_calls"),
+                ("checker", "check_seconds", "checker_calls"),
+            ):
+                total_time = sum(t[time_field] for runs in trials for t in runs)
+                total_calls = sum(t[count_field] for runs in trials for t in runs)
+                entry[f"{phase}_mean_us_per_call"] = 1e6 * total_time / total_calls if total_calls else None
+        return summary
+
+    panels = {}
+    for ranker in RANKERS:
+        base = f"{ranker}_base"
+        panel = tuple(mode for mode in modes if mode.startswith(ranker + "_"))
+        comparisons = {base: compare_pilot(records, panel, base)}
+        for family in families:
+            heuristic = f"{ranker}_{family}_heuristic"
+            learned = f"{ranker}_{family}_learned"
+            peers = tuple(name for name in panel if name.startswith(heuristic + "_"))
+            comparisons[heuristic] = compare_pilot(records, (heuristic, learned, *peers), heuristic)
+        panels[ranker] = comparisons
+    groups = sorted({(row["size"], row["density"]) for row in records})
+    dump(path, dict(summary=profile(records), paired=panels,
+                    by_group={f"{size}_{density}": profile(
+                        [row for row in records if (row["size"], row["density"]) == (size, density)])
+                              for size, density in groups}))
+
+
+def test_search(split, modes, index, teacher, data, args, graph_model, stem, repeats):
+    sink = ((args.out / f"{stem}_events.jsonl").open("w", buffering=1)
+            if args.decision_events else nullcontext())
+    with sink as stream, torch.no_grad():
+        def write_events(size, density, index, mode, repeat, trial):
+            print(json.dumps(dict(size=size, density=density, index=index, mode=mode, repeat=repeat,
+                                  rank=trial.pop("rank_events"), selector=trial.pop("decision_events"))),
+                  file=stream)
+
+        return benchmark(split, modes, index, teacher, data, args, dict(graph_model=graph_model),
+                         args.out / f"{stem}_records.jsonl", repeats, solver=run_ranker,
+                         trial_observer=write_events if stream is not None else None)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for key in ("checkpoint", "query-dir", "out"):
+        parser.add_argument("--" + key, type=Path, required=True)
+    parser.add_argument("--graph", choices=("hamster", "wikics", "lastfm", "dblp_proxy15"),
+                        required=True)
+    parser.add_argument("--device", default="cpu", help="NeuGN backend")
+    parser.add_argument("--check-device", help="Fragment kernels, default --device")
+    parser.add_argument("--train-device", help="Selector and structural MLP training, default --device")
+    parser.add_argument("--sizes", nargs="+", type=int, default=(16, 24, 32))
+    parser.add_argument("--families", nargs="+", choices=FAMILIES, default=FAMILIES)
+    parser.add_argument("--heuristic-gates", nargs="+", type=float, default=(.25, 1.))
+    parser.add_argument("--learned-margins", nargs="+", type=float, default=(.02, .1, .5),
+                        help="Minimum predicted gross savings, in milliseconds")
+    parser.add_argument("--seconds", type=float, default=1.)
+    parser.add_argument("--step-test", action="store_true", help="Repeat test without a wall-time cap")
+    parser.add_argument("--decision-events", action="store_true",
+                        help="Write individual selector and rank calls to test JSONL")
+    parser.add_argument("--progress", action=argparse.BooleanOptionalAction, default=True)
+    for key, value in dict(train_queries=60, validation_queries=12, queries=60, repeats=2,
+                           validation_repeats=1, budget=30000, samples=2, proposals=8,
+                           work_budget=65536, check_batch=32, rank_epochs=6, selector_epochs=8,
+                           negatives=4, seed=19).items():
+        parser.add_argument("--" + key.replace("_", "-"), type=int, default=value)
+    args = parser.parse_args()
+    for name in ("train_queries", "validation_queries", "queries", "repeats", "validation_repeats",
+                 "budget", "samples", "proposals", "work_budget", "check_batch", "rank_epochs",
+                 "selector_epochs", "negatives"):
+        if getattr(args, name) < 1:
+            parser.error(f"--{name.replace('_', '-')} must be positive")
+    if not isfinite(args.seconds) or args.seconds <= 0:
+        parser.error("--seconds must be finite and positive")
+    if any(not 0 < gate <= 1 for gate in args.heuristic_gates):
+        parser.error("--heuristic-gates must be in (0, 1]")
+    if any(not isfinite(margin) or margin < 0 for margin in args.learned_margins):
+        parser.error("--learned-margins must be finite and nonnegative")
+    if len(set(args.sizes)) != len(args.sizes) or len(set(args.families)) != len(args.families):
+        parser.error("sizes and families must be unique")
+    args.check_device = args.check_device or args.device
+    args.train_device = args.train_device or args.device
+    # NeuGNReorder uses an exclusive limit and counts the root as depth zero.
+    args.depth = NEUGN_MAX_DEPTH + 1
+    args.out.mkdir(parents=True, exist_ok=True)
+    if any(args.out.iterdir()):
+        parser.error("--out must be empty")
+    torch.set_num_threads(1)
+    torch.manual_seed(args.seed)
+    if args.graph == "dblp_proxy15":
+        from data.dblp import load_dblp_proxy15
+        graph = load_dblp_proxy15()
+    else:
+        graph = load(args.graph)
+    index, data = NLFIndex(graph), vertex_features(graph)
+    teacher = load_model(args.checkpoint, args.device)
+    if teacher.cfg.num_g != graph.n or teacher.cfg.num_labels != int(graph.labels.max()) + 1:
+        raise ValueError("NeuGN checkpoint vocabulary differs from the data graph")
+    sets = split_queries(args)
+    families = tuple(args.families)
+    checker = FragmentCheck(graph, args.check_device, args.work_budget, args.check_batch)
+    events = args.decision_events
+    args.decision_events = False
+    graph_digest = sha256(graph.labels.astype("<i8", copy=False).tobytes())
+    for row in graph.adj:
+        graph_digest.update(len(row).to_bytes(8, "little"))
+        graph_digest.update(row.astype("<i8", copy=False).tobytes())
+    dump(args.out / "manifest.json", dict(params={**vars(args), "decision_events": events},
+                                          neugn_max_depth=NEUGN_MAX_DEPTH,
+                                          selector_training=dict(objective="supervised_gross_savings",
+                                                                 imitation_epochs=0, reinforcement_epochs=0),
+                                          command=sys.argv, torch=torch.__version__, host=platform.platform(),
+                                          gpu=[torch.cuda.get_device_name(i)
+                                               for i in range(torch.cuda.device_count())],
+                                          checkpoint_sha256=checkpoint_digest(args.checkpoint),
+                                          graph=dict(vertices=graph.n, edges=graph.m, labels=graph.num_labels,
+                                                     sha256=graph_digest.hexdigest()),
+                                          query_files={path.name: checkpoint_digest(path)
+                                                       for path in args.query_dir.glob("size*.json")},
+                                          splits={key: [query_id(item) for item in items]
+                                                  for key, items in sets.items()}))
+    print(f"{args.graph}: training structural MLP", flush=True)
+    graph_model = train_ranker(sets["train"], index, data, args)
+    learned = {}
+    with (args.out / "selector_training_epochs.jsonl").open("w", buffering=1) as stream:
+        for ranker in RANKERS:
+            print(f"{args.graph}: labeling and training {ranker} selectors", flush=True)
+            training, validation = [label_traces(sets[split], split, ranker, index, teacher, data,
+                                                graph_model, checker, args, families)
+                                    for split in ("train", "validation")]
+            for family in families:
+                learned[ranker, family] = fit_model(training[family], validation[family], args,
+                                                    ranker, family, stream)
+            del training, validation
+    chosen, selected = calibrate(sets["validation"], index, teacher, data, args, graph_model,
+                                 checker, families, learned)
+    args.decision_events = events
+    for _, options in selected.values():
+        options["policy"].events = events
+    if "triangle" in families:
+        for ranker in RANKERS:
+            name = f"{ranker}_triangle_heuristic"
+            selected[name + "_intersection"] = (
+                ranker, dict(policy=Policy("triangle", checker, args, chosen[name],
+                                           kernel="intersection")))
+    for ranker in RANKERS:
+        if "subset" in families:
+            name = f"{ranker}_subset_heuristic"
+            selected[name + "_plain"] = (
+                ranker, dict(policy=Policy("subset", checker, args, chosen[name], subset_refinement=False)))
+        if "injective_star" in families:
+            name = f"{ranker}_injective_star_heuristic"
+            selected[name + "_independent"] = (
+                ranker, dict(policy=Policy("injective_star", checker, args, chosen[name], check_family="star")))
+    modes = {f"{ranker}_base": (ranker, {}) for ranker in RANKERS} | selected
+    records = test_search(sets["test"], modes, index, teacher, data, args, graph_model, "test", args.repeats)
+    summarize(args.out / "test_summary.json", records, modes, families)
+    if args.step_test:
+        args.seconds = None
+        records = test_search(sets["test"], modes, index, teacher, data, args, graph_model, "step", 1)
+        summarize(args.out / "step_summary.json", records, modes, families)
+    print(args.out / "test_summary.json", flush=True)
+
+
+if __name__ == "__main__":
+    main()
