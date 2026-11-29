@@ -3,6 +3,7 @@
 import argparse
 from collections import Counter, defaultdict
 from contextlib import nullcontext
+from copy import deepcopy
 from hashlib import sha256
 from itertools import combinations
 import json
@@ -26,6 +27,7 @@ from experiments.joint_search import (benchmark, compare_pilot, indexed_space, p
 from models.fragment import manual_fragment, proposals as connected_proposals
 from models.joint_dfs import Inference, JointModel, vertex_features
 from models.pruning_controller import checkpoint_digest
+from models.triple_pointer import TriplePointer
 from queries.storage import load_query_set
 from search.dynamic_dfs import dynamic_search
 from search.gpu_fragments import FRAGMENT_SIZE, FragmentCheck
@@ -168,23 +170,29 @@ def verify(checker, family, tasks, triangle_kernel="matrix", *, subset_refinemen
 
 class Policy:
     def __init__(self, family, checker, args, parameter, model=None, kernel="matrix", *,
-                 check_family=None, subset_refinement=True):
+                 check_family=None, subset_refinement=True, pointer=None):
         self.family, self.checker = family, checker
         self.limit, self.events = args.proposals, args.decision_events
         self.parameter, self.model, self.kernel = parameter, model, kernel
         self.check_family = check_family or family
         self.subset_refinement = subset_refinement
+        self.pointer = pointer
         self.min_size = FRAGMENT_SIZE[family]
         self.records = []
 
     def __call__(self, space, domains, anchor, stats):
         start = perf_counter()
-        options = proposals(space, domains, self.family, self.limit, self.checker.budget)
+        options = ([] if self.pointer is not None else
+                   proposals(space, domains, self.family, self.limit, self.checker.budget))
         eligible = [(fragment, work) for fragment, work in options if work <= self.checker.budget]
         fragment = None
         score = None
         decision = "no_fragment" if not options else "over_budget" if not eligible else "threshold"
-        if eligible and self.model is None:
+        if self.pointer is not None:
+            fragment, _ = self.pointer(space, domains, None)
+            if not fragment:
+                fragment, decision = None, "pointer"
+        elif eligible and self.model is None:
             affordable = [(f, w) for f, w in eligible if w <= self.parameter * self.checker.budget]
             if affordable and self.family == "triple":
                 fragment = manual_fragment(space, domains, [f for f, _ in affordable])
@@ -317,7 +325,8 @@ def train_ranker(items, index, data, args):
     return Inference.from_model(model)
 
 
-def label_traces(items, split, ranker, index, teacher, data, graph_model, checker, args, families):
+def label_traces(items, split, ranker, index, teacher, data, graph_model, checker, args, families,
+                 pointer_rows=None):
     samples = defaultdict(list)
     rng = Random(args.seed)
     name = f"{split}_{ranker}"
@@ -377,14 +386,91 @@ def label_traces(items, split, ranker, index, teacher, data, graph_model, checke
                     x = features(space, row["domains"], fragment, work)
                     reward_ms = 1000 * row["branch_seconds"] if outcome is False else 0.
                     samples[family].append((key, x, reward_ms))
-                    info = {name: value for name, value in row.items() if name != "domains"}
+                    if pointer_rows is not None and family == "subset" and outcome is False:
+                        target = (work, len(fragment), fragment)
+                        if "witness" not in row or target < row["witness"]:
+                            row["witness"] = target
+                    info = {name: value for name, value in row.items() if name not in ("domains", "witness")}
                     print(json.dumps(dict(query=key, family=family, fragment=fragment, work=work,
                                           features=x, supported=outcome, gross_savings_ms=reward_ms,
                                           **info)), file=labels)
+            if pointer_rows is not None:
+                pointer_rows.extend((key, space, row["domains"], row["branch_seconds"],
+                                     row.get("witness", (0, 0, ()))[2]) for row in rows)
             print(json.dumps(dict(query=key, prepare_seconds=prep, trace=record,
                                   sampled_states=len(rows), visited_states=sum(seen.values()),
                                   by_family=family_stats)), file=traces)
     return samples
+
+
+def fit_pointer(rows, ranker, checker, args, stream):
+    positive = [row for row in rows if row[-1]]
+    negative = [row for row in rows if not row[-1]]
+    print(json.dumps(dict(ranker=ranker, stage="dataset", examples=len(rows), witnesses=len(positive),
+                          skip_labels=len(negative))), file=stream)
+    if not positive:
+        print(f"{ranker}: Pointer skipped because no certified subset witnesses were collected", flush=True)
+        return {}
+
+    model = TriplePointer(args.train_device, variable_size=True, allow_skip=True)
+    rng = Random(args.seed)
+    checkpoints = {}
+    for stage, epochs, lr in (("il", args.pointer_il_epochs, .001), ("rl", args.pointer_rl_epochs, .0002)):
+        optimizer = torch.optim.AdamW(model.parameters(), lr=lr)
+        for epoch in range(1, epochs + 1):
+            started = perf_counter()
+            cap = args.pointer_states
+            if stage == "il":
+                witnesses = rng.sample(positive, min(len(positive), cap))
+                skips = rng.sample(negative, min(len(negative), len(witnesses), cap // 2))
+                batch_rows = witnesses[:cap - len(skips)] + skips
+                rng.shuffle(batch_rows)
+            else:
+                batch_rows = rng.sample(rows, min(len(rows), cap))
+            total_loss, total_reward, proofs, skip_actions, unknown = 0., 0., 0, 0, 0
+            for start in range(0, len(batch_rows), args.pointer_batch_size):
+                batch = batch_rows[start:start + args.pointer_batch_size]
+                if stage == "il":
+                    losses = [-model(space, domains, None, witness=witness)[1]
+                              for _, space, domains, _, witness in batch]
+                else:
+                    tick = perf_counter()
+                    with torch.no_grad():
+                        actions = [model(space, domains, None, sample=True)[0]
+                                   for _, space, domains, _, _ in batch]
+                        policy_seconds = (perf_counter() - tick) / len(batch)
+                        tasks = [(space, domains, subset) for (_, space, domains, _, _), subset
+                                 in zip(batch, actions, strict=True) if subset]
+                        tick = perf_counter()
+                        results = verify(checker, "subset", tasks)
+                        check_seconds = (perf_counter() - tick) / max(1, len(tasks))
+                    outcomes = iter(results)
+                    losses = []
+                    for (_, space, domains, seconds, _), subset in zip(batch, actions, strict=True):
+                        outcome = next(outcomes) if subset else None
+                        proved = outcome is False
+                        reward = (seconds if proved else 0.) - policy_seconds - (check_seconds if subset else 0.)
+                        proofs += proved
+                        skip_actions += not subset
+                        unknown += bool(subset) and outcome is None
+                        total_reward += reward
+                        advantage = float(np.sign(reward) * np.log1p(abs(reward) * 1000.))
+                        losses.append(-model(space, domains, None, forced=subset)[1] * advantage)
+                loss = torch.stack(losses).mean()
+                optimizer.zero_grad()
+                loss.backward()
+                nn.utils.clip_grad_norm_(model.parameters(), 1.)
+                optimizer.step()
+                total_loss += loss.item() * len(batch)
+            print(json.dumps(dict(ranker=ranker, stage=stage, epoch=epoch, examples=len(batch_rows),
+                                  loss=total_loss / len(batch_rows), proofs=proofs, skips=skip_actions,
+                                  unknown=unknown, reward_seconds=total_reward,
+                                  seconds=perf_counter() - started)), file=stream)
+            if epoch == epochs or stage == "rl" and epoch in (10, 20):
+                tag = "pointer_il" if stage == "il" else f"pointer_rl_{epoch}"
+                torch.save(model.state_dict(), args.out / f"{ranker}_subset_{tag}.pt")
+                checkpoints[tag] = deepcopy(model).eval()
+    return checkpoints
 
 
 def fit_model(rows, validation, args, ranker, family, stream):
@@ -495,6 +581,13 @@ def summarize(path, records, modes, families):
             heuristic = f"{ranker}_{family}_heuristic"
             learned = f"{ranker}_{family}_learned"
             peers = tuple(name for name in panel if name.startswith(heuristic + "_"))
+            if family == "subset":
+                pointer_modes = tuple(name for name in panel if name.startswith(f"{ranker}_subset_pointer_"))
+                peers += pointer_modes
+                imitation = f"{ranker}_subset_pointer_il"
+                if imitation in pointer_modes:
+                    comparisons[imitation] = compare_pilot(records, pointer_modes, imitation)
+                    comparisons[learned] = compare_pilot(records, (learned, *pointer_modes), learned)
             comparisons[heuristic] = compare_pilot(records, (heuristic, learned, *peers), heuristic)
         panels[ranker] = comparisons
     groups = sorted({(row["size"], row["density"]) for row in records})
@@ -540,14 +633,18 @@ def main():
     for key, value in dict(train_queries=60, validation_queries=12, queries=60, repeats=2,
                            validation_repeats=1, budget=30000, samples=2, proposals=8,
                            work_budget=65536, check_batch=32, rank_epochs=6, selector_epochs=8,
+                           pointer_il_epochs=200, pointer_rl_epochs=40, pointer_states=1024,
+                           pointer_batch_size=16,
                            negatives=4, seed=19).items():
         parser.add_argument("--" + key.replace("_", "-"), type=int, default=value)
     args = parser.parse_args()
     for name in ("train_queries", "validation_queries", "queries", "repeats", "validation_repeats",
                  "budget", "samples", "proposals", "work_budget", "check_batch", "rank_epochs",
-                 "selector_epochs", "negatives"):
+                 "selector_epochs", "pointer_states", "pointer_batch_size", "negatives"):
         if getattr(args, name) < 1:
             parser.error(f"--{name.replace('_', '-')} must be positive")
+    if min(args.pointer_il_epochs, args.pointer_rl_epochs) < 0:
+        parser.error("Pointer epoch counts must be nonnegative")
     if not isfinite(args.seconds) or args.seconds <= 0:
         parser.error("--seconds must be finite and positive")
     if any(not 0 < gate <= 1 for gate in args.heuristic_gates):
@@ -576,6 +673,7 @@ def main():
         raise ValueError("NeuGN checkpoint vocabulary differs from the data graph")
     sets = split_queries(args)
     families = tuple(args.families)
+    train_pointer = "subset" in families and args.pointer_il_epochs > 0
     checker = FragmentCheck(graph, args.check_device, args.work_budget, args.check_batch)
     events = args.decision_events
     args.decision_events = False
@@ -586,7 +684,8 @@ def main():
     dump(args.out / "manifest.json", dict(params={**vars(args), "decision_events": events},
                                           neugn_max_depth=NEUGN_MAX_DEPTH,
                                           selector_training=dict(objective="supervised_gross_savings",
-                                                                 imitation_epochs=0, reinforcement_epochs=0),
+                                                                 pointer_imitation_epochs=args.pointer_il_epochs if train_pointer else 0,
+                                                                 pointer_reinforcement_epochs=args.pointer_rl_epochs if train_pointer else 0),
                                           command=sys.argv, torch=torch.__version__, host=platform.platform(),
                                           gpu=[torch.cuda.get_device_name(i)
                                                for i in range(torch.cuda.device_count())],
@@ -600,16 +699,22 @@ def main():
     print(f"{args.graph}: training structural MLP", flush=True)
     graph_model = train_ranker(sets["train"], index, data, args)
     learned = {}
-    with (args.out / "selector_training_epochs.jsonl").open("w", buffering=1) as stream:
+    pointers = {}
+    with ((args.out / "selector_training_epochs.jsonl").open("w", buffering=1) as stream,
+          (args.out / "pointer_training_epochs.jsonl").open("w", buffering=1) as pointer_log):
         for ranker in RANKERS:
             print(f"{args.graph}: labeling and training {ranker} selectors", flush=True)
+            pointer_rows = [] if train_pointer else None
             training, validation = [label_traces(sets[split], split, ranker, index, teacher, data,
-                                                graph_model, checker, args, families)
+                                                graph_model, checker, args, families,
+                                                pointer_rows if split == "train" else None)
                                     for split in ("train", "validation")]
             for family in families:
                 learned[ranker, family] = fit_model(training[family], validation[family], args,
                                                     ranker, family, stream)
             del training, validation
+            if pointer_rows is not None:
+                pointers[ranker] = fit_pointer(pointer_rows, ranker, checker, args, pointer_log)
     chosen, selected = calibrate(sets["validation"], index, teacher, data, args, graph_model,
                                  checker, families, learned)
     args.decision_events = events
@@ -630,6 +735,9 @@ def main():
             name = f"{ranker}_injective_star_heuristic"
             selected[name + "_independent"] = (
                 ranker, dict(policy=Policy("injective_star", checker, args, chosen[name], check_family="star")))
+        for name, pointer in pointers.get(ranker, {}).items():
+            selected[f"{ranker}_subset_{name}"] = (
+                ranker, dict(policy=Policy("subset", checker, args, None, pointer=pointer)))
     modes = {f"{ranker}_base": (ranker, {}) for ranker in RANKERS} | selected
     records = test_search(sets["test"], modes, index, teacher, data, args, graph_model, "test", args.repeats)
     summarize(args.out / "test_summary.json", records, modes, families)

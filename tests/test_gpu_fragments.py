@@ -5,6 +5,7 @@ import pytest
 import torch
 
 from experiments.gpu_selector import proposals
+from models.triple_pointer import TriplePointer
 from search.enumerate import SearchSpace
 from search.gpu_fragments import FIXED_EDGES, FragmentCheck
 from search.graph import Graph
@@ -106,3 +107,21 @@ def test_subset_refinement_can_prove_hall_and_reach_exact_stage_under_budget():
     assert checker("subset", tasks, required_edges=edges, stats=stats) == [False, True, False]
     assert stats == {"subset_hall_cuts": 1, "subset_arc_cuts": 1,
                      "subset_refined_to_exact": 1, "subset_exact_calls": 1}
+
+
+def test_pointer_can_force_skip_or_select_disconnected_subset():
+    graph = Graph.from_edges(5, [], [0] * 5)
+    space = SearchSpace(graph, graph, graph.adj, list(range(5)))
+    domains = {u: frozenset({u}) for u in range(5)}
+    pointer = TriplePointer("cpu", variable_size=True, allow_skip=True)
+    for arguments, expected in (({"forced": ()}, ()), ({"witness": ()}, ()),
+                                ({"forced": (4, 0, 2)}, (4, 0, 2)),
+                                ({"forced": (4, 3, 2, 1, 0)}, (4, 3, 2, 1, 0))):
+        subset, logprob = pointer(space, domains, None, **arguments)
+        assert subset == expected
+        assert torch.isfinite(logprob)
+        (-logprob).backward()
+    pointer.eval()
+    with torch.no_grad():
+        _, logprob = pointer(space, domains, None)
+        assert torch.isfinite(logprob)
