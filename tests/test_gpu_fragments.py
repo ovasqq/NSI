@@ -125,3 +125,27 @@ def test_pointer_can_force_skip_or_select_disconnected_subset():
     with torch.no_grad():
         _, logprob = pointer(space, domains, None)
         assert torch.isfinite(logprob)
+
+
+def test_pointer_three_can_stop_at_two_and_is_capped_at_three():
+    graph = Graph.from_edges(5, [], [0] * 5)
+    space = SearchSpace(graph, graph, graph.adj, list(range(5)))
+    domains = {u: frozenset({u}) for u in range(5)}
+    pointer = TriplePointer("cpu", variable_size=True, allow_skip=True, max_size=3).eval()
+    with torch.no_grad():
+        pointer.pointer.weight.zero_()
+        pointer.skip.weight.zero_()
+        pointer.stop.weight.zero_()
+        pointer.skip.bias.fill_(-100)
+        pointer.stop.bias.fill_(100)
+        pair, _ = pointer(space, domains, None)
+        assert len(pair) == len(set(pair)) == 2
+        pointer.stop.bias.fill_(-100)
+        triple, _ = pointer(space, domains, None)
+        assert len(triple) == len(set(triple)) == 3
+        pair, _ = pointer(space, {u: domains[u] for u in (0, 1)}, None)
+        assert len(pair) == 2
+        pointer.skip.bias.fill_(100)
+        assert pointer(space, domains, None)[0] == ()
+        with pytest.raises(ValueError, match="size limit"):
+            pointer(space, domains, None, forced=(0, 1, 2, 3))

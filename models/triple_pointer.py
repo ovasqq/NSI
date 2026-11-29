@@ -8,8 +8,11 @@ from torch.distributions import Categorical
 
 class TriplePointer(nn.Module):
     def __init__(self, device, anchor_dim=0, width=32, architecture="attention", variable_size=False,
-                 allow_skip=False):
+                 allow_skip=False, max_size=None):
         super().__init__()
+        if max_size is not None and (not variable_size or max_size < 2):
+            raise ValueError("max_size requires variable_size and must be at least two")
+        self.max_size = max_size
         self.token = nn.Linear(5, width)
         self.architecture = architecture
         if architecture == "attention":
@@ -52,7 +55,10 @@ class TriplePointer(nn.Module):
         selected = []
         logprob = h.new_zeros(())
         mask = torch.zeros(len(vertices), device=device, dtype=torch.bool)
-        steps = len(vertices) if self.stop is not None else 3
+        steps = min(len(vertices), self.max_size or len(vertices)) if self.stop is not None else 3
+        for target in (witness, forced):
+            if target is not None and len(target) > steps:
+                raise ValueError("Target subset exceeds the Pointer size limit")
         for step in range(steps):
             logits = (h @ self.pointer(state)).masked_fill(mask, float('-inf'))
             can_stop = self.stop is not None and step >= 2

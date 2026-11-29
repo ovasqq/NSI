@@ -390,29 +390,35 @@ def label_traces(items, split, ranker, index, teacher, data, graph_model, checke
                         target = (work, len(fragment), fragment)
                         if "witness" not in row or target < row["witness"]:
                             row["witness"] = target
-                    info = {name: value for name, value in row.items() if name not in ("domains", "witness")}
+                        if len(fragment) <= 3 and ("witness_three" not in row or target < row["witness_three"]):
+                            row["witness_three"] = target
+                    info = {name: value for name, value in row.items()
+                            if name not in ("domains", "witness", "witness_three")}
                     print(json.dumps(dict(query=key, family=family, fragment=fragment, work=work,
                                           features=x, supported=outcome, gross_savings_ms=reward_ms,
                                           **info)), file=labels)
             if pointer_rows is not None:
                 pointer_rows.extend((key, space, row["domains"], row["branch_seconds"],
-                                     row.get("witness", (0, 0, ()))[2]) for row in rows)
+                                     row.get("witness", (0, 0, ()))[2],
+                                     row.get("witness_three", (0, 0, ()))[2]) for row in rows)
             print(json.dumps(dict(query=key, prepare_seconds=prep, trace=record,
                                   sampled_states=len(rows), visited_states=sum(seen.values()),
                                   by_family=family_stats)), file=traces)
     return samples
 
 
-def fit_pointer(rows, ranker, checker, args, stream):
+def fit_pointer(rows, ranker, checker, args, stream, *, max_size=None):
+    variant = "pointer_three" if max_size == 3 else "pointer"
+    rows = [row[:-2] + (row[-1] if max_size == 3 else row[-2],) for row in rows]
     positive = [row for row in rows if row[-1]]
     negative = [row for row in rows if not row[-1]]
-    print(json.dumps(dict(ranker=ranker, stage="dataset", examples=len(rows), witnesses=len(positive),
+    print(json.dumps(dict(ranker=ranker, variant=variant, stage="dataset", examples=len(rows), witnesses=len(positive),
                           skip_labels=len(negative))), file=stream)
     if not positive:
-        print(f"{ranker}: Pointer skipped because no certified subset witnesses were collected", flush=True)
+        print(f"{ranker}: {variant} skipped because no certified subset witnesses were collected", flush=True)
         return {}
 
-    model = TriplePointer(args.train_device, variable_size=True, allow_skip=True)
+    model = TriplePointer(args.train_device, variable_size=True, allow_skip=True, max_size=max_size)
     rng = Random(args.seed)
     checkpoints = {}
     for stage, epochs, lr in (("il", args.pointer_il_epochs, .001), ("rl", args.pointer_rl_epochs, .0002)):
@@ -462,12 +468,12 @@ def fit_pointer(rows, ranker, checker, args, stream):
                 nn.utils.clip_grad_norm_(model.parameters(), 1.)
                 optimizer.step()
                 total_loss += loss.item() * len(batch)
-            print(json.dumps(dict(ranker=ranker, stage=stage, epoch=epoch, examples=len(batch_rows),
+            print(json.dumps(dict(ranker=ranker, variant=variant, stage=stage, epoch=epoch, examples=len(batch_rows),
                                   loss=total_loss / len(batch_rows), proofs=proofs, skips=skip_actions,
                                   unknown=unknown, reward_seconds=total_reward,
                                   seconds=perf_counter() - started)), file=stream)
             if epoch == epochs or stage == "rl" and epoch in (10, 20):
-                tag = "pointer_il" if stage == "il" else f"pointer_rl_{epoch}"
+                tag = f"{variant}_il" if stage == "il" else f"{variant}_rl_{epoch}"
                 torch.save(model.state_dict(), args.out / f"{ranker}_subset_{tag}.pt")
                 checkpoints[tag] = deepcopy(model).eval()
     return checkpoints
@@ -584,10 +590,14 @@ def summarize(path, records, modes, families):
             if family == "subset":
                 pointer_modes = tuple(name for name in panel if name.startswith(f"{ranker}_subset_pointer_"))
                 peers += pointer_modes
-                imitation = f"{ranker}_subset_pointer_il"
-                if imitation in pointer_modes:
-                    comparisons[imitation] = compare_pilot(records, pointer_modes, imitation)
+                if pointer_modes:
                     comparisons[learned] = compare_pilot(records, (learned, *pointer_modes), learned)
+                for variant in ("pointer", "pointer_three"):
+                    prefix = f"{ranker}_subset_{variant}"
+                    imitation = prefix + "_il"
+                    if imitation in pointer_modes:
+                        checkpoints = tuple(name for name in pointer_modes if name.startswith(prefix + "_rl_"))
+                        comparisons[imitation] = compare_pilot(records, (*checkpoints, imitation), imitation)
             comparisons[heuristic] = compare_pilot(records, (heuristic, learned, *peers), heuristic)
         panels[ranker] = comparisons
     groups = sorted({(row["size"], row["density"]) for row in records})
@@ -715,6 +725,7 @@ def main():
             del training, validation
             if pointer_rows is not None:
                 pointers[ranker] = fit_pointer(pointer_rows, ranker, checker, args, pointer_log)
+                pointers[ranker].update(fit_pointer(pointer_rows, ranker, checker, args, pointer_log, max_size=3))
     chosen, selected = calibrate(sets["validation"], index, teacher, data, args, graph_model,
                                  checker, families, learned)
     args.decision_events = events
