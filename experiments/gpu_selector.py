@@ -4,11 +4,13 @@ import argparse
 from collections import Counter, defaultdict
 from contextlib import nullcontext
 from copy import deepcopy
+import gzip
 from hashlib import sha256
 from itertools import combinations
 import json
 from math import isfinite, log1p
 from pathlib import Path
+from pickle import UnpicklingError
 from random import Random
 from statistics import median
 import sys
@@ -330,8 +332,10 @@ def label_traces(items, split, ranker, index, teacher, data, graph_model, checke
     samples = defaultdict(list)
     rng = Random(args.seed)
     name = f"{split}_{ranker}"
+    label_output = (gzip.open(args.out / f"{name}_labels.jsonl.gz", "wt", compresslevel=3)
+                    if args.label_logs else nullcontext())
     with ((args.out / f"{name}_traces.jsonl").open("w", buffering=1) as traces,
-          (args.out / f"{name}_labels.jsonl").open("w", buffering=1) as labels):
+          label_output as labels):
         for item in items:
             key = query_id(item)
             start = perf_counter()
@@ -392,11 +396,12 @@ def label_traces(items, split, ranker, index, teacher, data, graph_model, checke
                             row["witness"] = target
                         if len(fragment) <= 3 and ("witness_three" not in row or target < row["witness_three"]):
                             row["witness_three"] = target
-                    info = {name: value for name, value in row.items()
-                            if name not in ("domains", "witness", "witness_three")}
-                    print(json.dumps(dict(query=key, family=family, fragment=fragment, work=work,
-                                          features=x, supported=outcome, gross_savings_ms=reward_ms,
-                                          **info)), file=labels)
+                    if labels is not None:
+                        info = {name: value for name, value in row.items()
+                                if name not in ("domains", "witness", "witness_three")}
+                        print(json.dumps(dict(query=key, family=family, fragment=fragment, work=work,
+                                              features=x, supported=outcome, gross_savings_ms=reward_ms,
+                                              **info)), file=labels)
             if pointer_rows is not None:
                 pointer_rows.extend((key, space, row["domains"], row["branch_seconds"],
                                      row.get("witness", (0, 0, ()))[2],
@@ -409,19 +414,53 @@ def label_traces(items, split, ranker, index, teacher, data, graph_model, checke
 
 def fit_pointer(rows, ranker, checker, args, stream, *, max_size=None):
     variant = "pointer_three" if max_size == 3 else "pointer"
+    model = TriplePointer(args.train_device, variable_size=True, allow_skip=True, max_size=max_size)
+    imitation_tag = f"{variant}_il"
+    rl_tags = [f"{variant}_rl_{epoch}" for epoch in sorted({10, 20, args.pointer_rl_epochs})
+               if 0 < epoch <= args.pointer_rl_epochs]
+
+    def restore(tag):
+        filename = f"{ranker}_subset_{tag}.pt"
+        source = args.reuse_pointer_from / filename
+        if not source.is_file():
+            return None
+        restored = deepcopy(model)
+        try:
+            restored.load_state_dict(torch.load(source, map_location=args.train_device, weights_only=True))
+        except (RuntimeError, OSError, EOFError, ValueError, UnpicklingError) as error:
+            print(f"{source}: could not restore Pointer checkpoint ({error})", flush=True)
+            return None
+        return restored
+
+    checkpoints = {}
+    if args.reuse_pointer_from is not None:
+        restored = {tag: restore(tag) for tag in (imitation_tag, *rl_tags)}
+        complete = all(value is not None for value in restored.values())
+        for tag in (restored.keys() if complete else (imitation_tag,)):
+            if restored[tag] is not None:
+                saved = restored[tag]
+                torch.save(saved.state_dict(), args.out / f"{ranker}_subset_{tag}.pt")
+                checkpoints[tag] = deepcopy(saved).eval()
+                print(json.dumps(dict(ranker=ranker, variant=variant, stage="restored", checkpoint=tag)),
+                      file=stream)
+        if complete:
+            return checkpoints
+        if imitation_tag in checkpoints:
+            model = restored[imitation_tag]
+
     rows = [row[:-2] + (row[-1] if max_size == 3 else row[-2],) for row in rows]
     positive = [row for row in rows if row[-1]]
     negative = [row for row in rows if not row[-1]]
     print(json.dumps(dict(ranker=ranker, variant=variant, stage="dataset", examples=len(rows), witnesses=len(positive),
                           skip_labels=len(negative))), file=stream)
-    if not positive:
+    if not rows or not positive and imitation_tag not in checkpoints:
         print(f"{ranker}: {variant} skipped because no certified subset witnesses were collected", flush=True)
-        return {}
+        return checkpoints
 
-    model = TriplePointer(args.train_device, variable_size=True, allow_skip=True, max_size=max_size)
     rng = Random(args.seed)
-    checkpoints = {}
     for stage, epochs, lr in (("il", args.pointer_il_epochs, .001), ("rl", args.pointer_rl_epochs, .0002)):
+        if stage == "il" and imitation_tag in checkpoints:
+            continue
         optimizer = torch.optim.AdamW(model.parameters(), lr=lr)
         for epoch in range(1, epochs + 1):
             started = perf_counter()
@@ -639,6 +678,10 @@ def main():
     parser.add_argument("--step-test", action="store_true", help="Repeat test without a wall-time cap")
     parser.add_argument("--decision-events", action="store_true",
                         help="Write individual selector and rank calls to test JSONL")
+    parser.add_argument("--label-logs", action=argparse.BooleanOptionalAction, default=True,
+                        help="Write compressed per-fragment label diagnostics")
+    parser.add_argument("--reuse-pointer-from", type=Path,
+                        help="Restore completed Pointer stages from a compatible results directory")
     parser.add_argument("--progress", action=argparse.BooleanOptionalAction, default=True)
     for key, value in dict(train_queries=60, validation_queries=12, queries=60, repeats=2,
                            validation_repeats=1, budget=30000, samples=2, proposals=8,
@@ -691,7 +734,7 @@ def main():
     for row in graph.adj:
         graph_digest.update(len(row).to_bytes(8, "little"))
         graph_digest.update(row.astype("<i8", copy=False).tobytes())
-    dump(args.out / "manifest.json", dict(params={**vars(args), "decision_events": events},
+    manifest = dict(params={**vars(args), "decision_events": events},
                                           neugn_max_depth=NEUGN_MAX_DEPTH,
                                           selector_training=dict(objective="supervised_gross_savings",
                                                                  pointer_imitation_epochs=args.pointer_il_epochs if train_pointer else 0,
@@ -705,7 +748,22 @@ def main():
                                           query_files={path.name: checkpoint_digest(path)
                                                        for path in args.query_dir.glob("size*.json")},
                                           splits={key: [query_id(item) for item in items]
-                                                  for key, items in sets.items()}))
+                                                  for key, items in sets.items()})
+    if args.reuse_pointer_from is not None:
+        try:
+            old = json.loads((args.reuse_pointer_from / "manifest.json").read_text())
+        except (OSError, ValueError) as error:
+            parser.error(f"Cannot read the earlier manifest: {error}")
+        fields = ("graph", "splits", "query_files", "checkpoint_sha256", "neugn_max_depth")
+        settings = ("families", "seed", "seconds", "budget", "samples", "proposals", "work_budget",
+                    "rank_epochs", "negatives", "pointer_il_epochs", "pointer_rl_epochs", "pointer_states",
+                    "pointer_batch_size", "device", "train_device", "check_device", "check_batch")
+        mismatches = [key for key in fields if old.get(key) != manifest[key]]
+        mismatches += [key for key in settings if old.get("params", {}).get(key)
+                       != json.loads(json.dumps(vars(args)[key]))]
+        if mismatches:
+            parser.error(f"Incompatible Pointer training manifest: {', '.join(mismatches)}")
+    dump(args.out / "manifest.json", manifest)
     print(f"{args.graph}: training structural MLP", flush=True)
     graph_model = train_ranker(sets["train"], index, data, args)
     learned = {}
