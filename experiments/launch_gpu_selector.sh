@@ -2,8 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-: "${GRAPH:?Set GRAPH to hamster or wikics}"
-case "$GRAPH" in hamster|wikics) ;; *) printf 'Unsupported pilot graph: %s\n' "$GRAPH" >&2; exit 2 ;; esac
+: "${GRAPH:?Set GRAPH to hamster, lastfm, wikics, nell_planetoid or dblp_proxy15}"
+case "$GRAPH" in hamster|lastfm|wikics|nell_planetoid|dblp_proxy15) ;; *) printf 'Unsupported pilot graph: %s\n' "$GRAPH" >&2; exit 2 ;; esac
 if [[ -n "${CHECKPOINT:-}" && -n "${NEUGN_EPOCHS:-}" ]]; then
   printf 'Choose either CHECKPOINT or NEUGN_EPOCHS.\n' >&2
   exit 2

@@ -147,5 +147,36 @@ def test_pointer_three_can_stop_at_two_and_is_capped_at_three():
         assert len(pair) == 2
         pointer.skip.bias.fill_(100)
         assert pointer(space, domains, None)[0] == ()
+        assert len(pointer(space, domains, None, allow_skip=False)[0]) == 3
         with pytest.raises(ValueError, match="size limit"):
             pointer(space, domains, None, forced=(0, 1, 2, 3))
+
+
+def test_call_gate_skips_before_pointer_and_checks_when_allowed():
+    from collections import Counter
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    import numpy as np
+
+    from experiments.gpu_selector import Policy
+
+    graph = Graph.from_edges(2, [], [0, 0])
+    space = SearchSpace(graph, graph, graph.adj, list(range(2)))
+    domains = {u: frozenset({0}) for u in range(2)}
+    checker = FragmentCheck(graph, "cpu", budget=100, batch_size=1)
+    args = SimpleNamespace(proposals=1, decision_events=True)
+    pointer = Mock(return_value=((0, 1), None))
+    weights = tuple(np.zeros(shape, dtype=np.float32) for shape in ((1, 6), (1,), (1, 1), (1,)))
+    policy = Policy("subset", checker, args, None, pointer=pointer, call_gate=(weights, 1))
+    stats = Counter()
+    assert policy(space, domains, None, stats) is False
+    pointer.assert_not_called()
+    assert (stats["gate_calls"], stats["gate_skips"], stats["decisions"], stats["checker_calls"]) == (1, 1, 0, 0)
+    assert policy.records[0]["decision"] == "gate_skip"
+
+    policy.call_gate = (weights, 0)
+    assert policy(space, domains, None, stats) is True
+    pointer.assert_called_once_with(space, domains, None, allow_skip=False)
+    assert (stats["gate_calls"], stats["gate_skips"], stats["decisions"], stats["checker_calls"]) == (2, 1, 1, 1)
+    assert policy.records[1]["decision"] == "contradiction"

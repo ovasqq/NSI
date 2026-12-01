@@ -31,7 +31,7 @@ class TriplePointer(nn.Module):
         self.update = nn.GRUCell(width, width)
         self.to(device)
 
-    def forward(self, space, domains, anchor, *, sample=False, witness=None, forced=None):
+    def forward(self, space, domains, anchor, *, sample=False, witness=None, forced=None, allow_skip=True):
         vertices = sorted(domains)
         sizes = [len(domains[u]) for u in vertices]
         device = self.token.weight.device
@@ -62,7 +62,7 @@ class TriplePointer(nn.Module):
         for step in range(steps):
             logits = (h @ self.pointer(state)).masked_fill(mask, float('-inf'))
             can_stop = self.stop is not None and step >= 2
-            can_skip = self.skip is not None and step == 0
+            can_skip = allow_skip and self.skip is not None and step == 0
             if can_skip:
                 logits = torch.cat((logits, self.skip(state)))
             if can_stop:

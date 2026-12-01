@@ -8,7 +8,7 @@ import gzip
 from hashlib import sha256
 from itertools import combinations
 import json
-from math import isfinite, log1p
+from math import copysign, isfinite, log1p
 from pathlib import Path
 from pickle import UnpicklingError
 from random import Random
@@ -170,19 +170,55 @@ def verify(checker, family, tasks, triangle_kernel="matrix", *, subset_refinemen
                    subset_refinement=subset_refinement, stats=stats)
 
 
+def gate_features(space, domains):
+    widths = [len(domain) for domain in domains.values()]
+    return [len(widths) / space.q.n, log1p(space.q.n),
+            log1p(min(widths)), log1p(max(widths)), log1p(sum(widths) / len(widths)),
+            widths.count(1) / len(widths)]
+
+
+def mlp_scores(weights, inputs):
+    first_weight, first_bias, last_weight, last_bias = weights
+    return (np.maximum(inputs @ first_weight.T + first_bias, 0.) @ last_weight.T + last_bias).ravel()
+
+
 class Policy:
     def __init__(self, family, checker, args, parameter, model=None, kernel="matrix", *,
-                 check_family=None, subset_refinement=True, pointer=None):
+                 check_family=None, subset_refinement=True, pointer=None, call_gate=None,
+                 external_skip=False):
         self.family, self.checker = family, checker
         self.limit, self.events = args.proposals, args.decision_events
         self.parameter, self.model, self.kernel = parameter, model, kernel
         self.check_family = check_family or family
         self.subset_refinement = subset_refinement
         self.pointer = pointer
+        self.call_gate = call_gate
+        self.external_skip = external_skip or call_gate is not None
         self.min_size = FRAGMENT_SIZE[family]
         self.records = []
 
     def __call__(self, space, domains, anchor, stats):
+        depth = space.q.n - len(domains)
+        gate_event = {}
+        if self.call_gate is not None:
+            tick = perf_counter()
+            weights, threshold = self.call_gate
+            inputs = np.asarray(gate_features(space, domains), dtype=np.float32)
+            score = float(mlp_scores(weights, inputs)[0])
+            gate_seconds = perf_counter() - tick
+            stats["gate_calls"] += 1
+            stats["gate_seconds"] += gate_seconds
+            stats["gate_max_seconds"] = max(stats["gate_max_seconds"], gate_seconds)
+            stats[f"gate_calls_depth_{depth}"] += 1
+            if self.events:
+                gate_event = dict(gate_score=score, gate_seconds=gate_seconds)
+            if score < threshold:
+                stats["gate_skips"] += 1
+                stats[f"gate_skips_depth_{depth}"] += 1
+                if self.events:
+                    self.records.append(dict(depth=depth, decision="gate_skip", fragment=None,
+                                             selector_seconds=0., checker_seconds=0., **gate_event))
+                return False
         start = perf_counter()
         options = ([] if self.pointer is not None else
                    proposals(space, domains, self.family, self.limit, self.checker.budget))
@@ -191,7 +227,7 @@ class Policy:
         score = None
         decision = "no_fragment" if not options else "over_budget" if not eligible else "threshold"
         if self.pointer is not None:
-            fragment, _ = self.pointer(space, domains, None)
+            fragment, _ = self.pointer(space, domains, None, allow_skip=not self.external_skip)
             if not fragment:
                 fragment, decision = None, "pointer"
         elif eligible and self.model is None:
@@ -204,15 +240,13 @@ class Policy:
             elif affordable:
                 fragment, _ = min(affordable, key=lambda row: (row[1], row[0]))
         if eligible and self.model is not None:
-            first_weight, first_bias, last_weight, last_bias = self.model
             matrix = np.asarray([features(space, domains, f, w) for f, w in eligible], dtype=np.float32)
-            scores = (np.maximum(matrix @ first_weight.T + first_bias, 0.) @ last_weight.T + last_bias).ravel()
+            scores = mlp_scores(self.model, matrix)
             best = int(scores.argmax())
             score = float(scores[best])
-            if score > self.parameter:
+            if self.external_skip or score > self.parameter:
                 fragment = eligible[best][0]
         decision_seconds = perf_counter() - start
-        depth = space.q.n - len(domains)
         stats["decisions"] += 1
         stats["decision_seconds"] += decision_seconds
         stats["decision_max_seconds"] = max(stats["decision_max_seconds"], decision_seconds)
@@ -244,7 +278,8 @@ class Policy:
         if self.events:
             self.records.append(dict(depth=depth, options=len(options), eligible=len(eligible),
                                      fragment=fragment, score=score, decision=decision,
-                                     selector_seconds=decision_seconds, checker_seconds=check_seconds))
+                                     selector_seconds=decision_seconds, checker_seconds=check_seconds,
+                                     **gate_event))
         return decision == "contradiction"
 
 
@@ -265,13 +300,16 @@ def run_ranker(space, teacher, data, args, ranker, *, graph_model, policy=None, 
                      rank_events=rank_events)
     for field in ("rank_calls", "rank_seconds", "rank_setup_seconds", "state_seconds", "cut_empty", "direct_cuts", "decisions",
                   "decision_seconds", "decision_max_seconds", "skips", "checker_calls", "check_seconds",
-                  "check_max_seconds", "supported", "contradiction", "unknown"):
+                  "check_max_seconds", "supported", "contradiction", "unknown",
+                  "gate_calls", "gate_skips", "gate_seconds", "gate_max_seconds"):
         result.setdefault(field, 0)
     result.update(selector_calls=result["decisions"], selector_seconds=result["decision_seconds"],
                   selector_mean_seconds=(result["decision_seconds"] / result["decisions"]
                                          if result["decisions"] else None),
                   rank_mean_seconds=(result["rank_seconds"] / result["rank_calls"]
                                      if result["rank_calls"] else None),
+                  gate_mean_seconds=(result["gate_seconds"] / result["gate_calls"]
+                                     if result["gate_calls"] else None),
                   checker_mean_seconds=(result["check_seconds"] / result["checker_calls"]
                                         if result["checker_calls"] else None))
     if rank_events is not None:
@@ -518,7 +556,7 @@ def fit_pointer(rows, ranker, checker, args, stream, *, max_size=None):
     return checkpoints
 
 
-def fit_model(rows, validation, args, ranker, family, stream):
+def fit_model(rows, validation, args, ranker, family, stream, *, signed=False):
     if not rows:
         print(json.dumps(dict(ranker=ranker, family=family, epoch=0, examples=0,
                               status="no_eligible_training_fragments")), file=stream)
@@ -529,8 +567,10 @@ def fit_model(rows, validation, args, ranker, family, stream):
         if not records:
             return None
         keys, inputs, rewards = zip(*records)
-        return (keys, torch.tensor(inputs, device=args.train_device),
-                torch.tensor(rewards, device=args.train_device).log1p())
+        device = "cpu" if signed else args.train_device
+        targets = (torch.tensor([copysign(log1p(abs(reward)), reward) for reward in rewards])
+                   if signed else torch.tensor(rewards, device=device).log1p())
+        return keys, torch.tensor(inputs, device=device), targets
 
     def report(split):
         if split is None:
@@ -547,7 +587,7 @@ def fit_model(rows, validation, args, ranker, family, stream):
 
     train, heldout = dataset(rows), dataset(validation)
     _, x, y = train
-    model = nn.Sequential(nn.Linear(x.shape[1], 24), nn.ReLU(), nn.Linear(24, 1)).to(args.train_device)
+    model = nn.Sequential(nn.Linear(x.shape[1], 24), nn.ReLU(), nn.Linear(24, 1)).to(x.device)
     opt = torch.optim.AdamW(model.parameters(), lr=.003)
     rng = np.random.default_rng(args.seed)
     for epoch in range(1, args.selector_epochs + 1):
@@ -565,7 +605,40 @@ def fit_model(rows, validation, args, ranker, family, stream):
     return tuple(parameter.detach().cpu().numpy().copy() for parameter in model.parameters())
 
 
-def calibrate(items, index, teacher, data, args, graph_model, checker, families, learned):
+def fit_call_gates(rows, policies, ranker, checker, args, stream):
+    gates = {}
+    with torch.random.fork_rng(devices=[]):
+        for tag, (family, options) in policies.items():
+            eligible = [row for row in rows if len(row[2]) >= FRAGMENT_SIZE[family]]
+            sampled = Random(args.seed).sample(eligible, min(len(eligible), args.call_gate_states))
+            if not sampled:
+                print(json.dumps(dict(ranker=ranker, mode=tag, stage="no_eligible_states")), file=stream)
+                continue
+            policy = Policy(family, checker, args, None, external_skip=True, **options)
+            labels, outcomes, cost = [], Counter(), Counter()
+            with torch.no_grad():
+                for key, space, domains, branch_seconds, *_ in sampled:
+                    stats = Counter()
+                    proved = policy(space, domains, None, stats)
+                    decision_seconds, check_seconds = stats["decision_seconds"], stats["check_seconds"]
+                    cost["selector_seconds"] += decision_seconds
+                    cost["checker_seconds"] += check_seconds
+                    for outcome in ("contradiction", "unknown", "supported", "skips"):
+                        outcomes[outcome] += stats[outcome]
+                    saved = branch_seconds if proved else 0.
+                    net_ms = 1000 * (saved - decision_seconds - check_seconds)
+                    labels.append((key, gate_features(space, domains), net_ms))
+            print(json.dumps(dict(ranker=ranker, mode=tag, stage="labels", examples=len(labels),
+                                  positive=sum(net > 0 for _, _, net in labels), **outcomes, **cost)),
+                  file=stream)
+            weights = fit_model(labels, [], args, ranker, f"{tag}_call_gate", stream, signed=True)
+            scores = mlp_scores(weights, np.asarray([inputs for _, inputs, _ in labels], dtype=np.float32))
+            thresholds = sorted({0., *map(float, np.quantile(scores, (.5, .75, .9)))})
+            gates[tag] = (family, options, weights, thresholds)
+    return gates
+
+
+def calibrate(items, index, teacher, data, args, graph_model, checker, families, learned, call_gates):
     modes = {f"{ranker}_base": (ranker, {}) for ranker in RANKERS}
     candidates = {}
     for ranker in RANKERS:
@@ -580,20 +653,27 @@ def calibrate(items, index, teacher, data, args, graph_model, checker, families,
                     names[tag] = value
                     parameter = log1p(value) if model is not None else value
                     modes[tag] = (ranker, dict(policy=Policy(family, checker, args, parameter, model)))
-                candidates[ranker, family, kind] = names
+                candidates[f"{ranker}_{family}_{kind}"] = names
+        for tag, (family, options, weights, thresholds) in call_gates.get(ranker, {}).items():
+            name = f"{ranker}_{tag}_gated"
+            candidates[name] = {}
+            for i, threshold in enumerate(thresholds):
+                candidate = f"{name}_{i}"
+                candidates[name][candidate] = threshold
+                modes[candidate] = (ranker, dict(policy=Policy(
+                    family, checker, args, None, call_gate=(weights, threshold), **options)))
     with torch.no_grad():
         records = benchmark(items, modes, index, teacher, data, args, dict(graph_model=graph_model),
                             args.out / "validation_search.jsonl", args.validation_repeats,
                             solver=run_ranker)
     summary = paired_summary(records, modes)
     chosen, selected = {}, {}
-    for (ranker, family, kind), candidates_for_policy in candidates.items():
+    for name, candidates_for_policy in candidates.items():
         # First maximize coverage, then minimize summed latency, including attempts hitting a limit.
         def priority(name):
             stats = summary[name]
             return -sum(stats["solved_by_repeat"]), stats["seconds"]
         best = min(candidates_for_policy, key=priority)
-        name = f"{ranker}_{family}_{kind}"
         chosen[name] = candidates_for_policy[best]
         selected[name] = modes[best]
     dump(args.out / "validation_summary.json", dict(chosen=chosen, summary=summary))
@@ -609,12 +689,16 @@ def summarize(path, records, modes, families):
             entry["p95_ms"] = float(np.quantile(elapsed, .95) * 1000)
             for phase, time_field, count_field in (
                 ("rank", "rank_seconds", "rank_calls"),
+                ("gate", "gate_seconds", "gate_calls"),
                 ("selector", "selector_seconds", "selector_calls"),
                 ("checker", "check_seconds", "checker_calls"),
             ):
                 total_time = sum(t[time_field] for runs in trials for t in runs)
                 total_calls = sum(t[count_field] for runs in trials for t in runs)
+                entry[count_field] = total_calls / len(trials[0])
                 entry[f"{phase}_mean_us_per_call"] = 1e6 * total_time / total_calls if total_calls else None
+            for field in ("gate_seconds", "gate_skips"):
+                entry[field] = sum(t[field] for runs in trials for t in runs) / len(trials[0])
         return summary
 
     panels = {}
@@ -622,6 +706,10 @@ def summarize(path, records, modes, families):
         base = f"{ranker}_base"
         panel = tuple(mode for mode in modes if mode.startswith(ranker + "_"))
         comparisons = {base: compare_pilot(records, panel, base)}
+        for gated in panel:
+            if gated.endswith("_gated"):
+                original = gated.removesuffix("_gated")
+                comparisons[original] = compare_pilot(records, (original, gated), original)
         for family in families:
             heuristic = f"{ranker}_{family}_heuristic"
             learned = f"{ranker}_{family}_learned"
@@ -630,13 +718,16 @@ def summarize(path, records, modes, families):
                 pointer_modes = tuple(name for name in panel if name.startswith(f"{ranker}_subset_pointer_"))
                 peers += pointer_modes
                 if pointer_modes:
-                    comparisons[learned] = compare_pilot(records, (learned, *pointer_modes), learned)
+                    comparisons.setdefault(learned, {}).update(
+                        compare_pilot(records, (learned, *pointer_modes), learned))
                 for variant in ("pointer", "pointer_three"):
                     prefix = f"{ranker}_subset_{variant}"
                     imitation = prefix + "_il"
                     if imitation in pointer_modes:
-                        checkpoints = tuple(name for name in pointer_modes if name.startswith(prefix + "_rl_"))
-                        comparisons[imitation] = compare_pilot(records, (*checkpoints, imitation), imitation)
+                        checkpoints = tuple(name for name in pointer_modes
+                                            if name.startswith(prefix + "_rl_") and not name.endswith("_gated"))
+                        comparisons.setdefault(imitation, {}).update(
+                            compare_pilot(records, (*checkpoints, imitation), imitation))
             comparisons[heuristic] = compare_pilot(records, (heuristic, learned, *peers), heuristic)
         panels[ranker] = comparisons
     groups = sorted({(row["size"], row["density"]) for row in records})
@@ -664,7 +755,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("checkpoint", "query-dir", "out"):
         parser.add_argument("--" + key, type=Path, required=True)
-    parser.add_argument("--graph", choices=("hamster", "wikics", "lastfm", "dblp_proxy15"),
+    parser.add_argument("--graph", choices=("hamster", "wikics", "lastfm", "nell_planetoid", "dblp_proxy15"),
                         required=True)
     parser.add_argument("--device", default="cpu", help="NeuGN backend")
     parser.add_argument("--check-device", help="Fragment kernels, default --device")
@@ -682,22 +773,30 @@ def main():
                         help="Write compressed per-fragment label diagnostics")
     parser.add_argument("--reuse-pointer-from", type=Path,
                         help="Restore completed Pointer stages from a compatible results directory")
+    parser.add_argument("--pointer-call-gate", action="store_true",
+                        help="Add a CPU MLP before each Pointer checkpoint")
+    parser.add_argument("--learned-call-gate", action="store_true",
+                        help="Add a CPU MLP before learned triple and subset selectors")
     parser.add_argument("--progress", action=argparse.BooleanOptionalAction, default=True)
     for key, value in dict(train_queries=60, validation_queries=12, queries=60, repeats=2,
                            validation_repeats=1, budget=30000, samples=2, proposals=8,
                            work_budget=65536, check_batch=32, rank_epochs=6, selector_epochs=8,
                            pointer_il_epochs=200, pointer_rl_epochs=40, pointer_states=1024,
-                           pointer_batch_size=16,
+                           pointer_batch_size=16, call_gate_states=1024,
                            negatives=4, seed=19).items():
         parser.add_argument("--" + key.replace("_", "-"), type=int, default=value)
     args = parser.parse_args()
     for name in ("train_queries", "validation_queries", "queries", "repeats", "validation_repeats",
                  "budget", "samples", "proposals", "work_budget", "check_batch", "rank_epochs",
-                 "selector_epochs", "pointer_states", "pointer_batch_size", "negatives"):
+                 "selector_epochs", "pointer_states", "pointer_batch_size", "call_gate_states", "negatives"):
         if getattr(args, name) < 1:
             parser.error(f"--{name.replace('_', '-')} must be positive")
     if min(args.pointer_il_epochs, args.pointer_rl_epochs) < 0:
         parser.error("Pointer epoch counts must be nonnegative")
+    if args.pointer_call_gate and ("subset" not in args.families or not args.pointer_il_epochs):
+        parser.error("--pointer-call-gate requires the subset family and positive Pointer IL epochs")
+    if args.learned_call_gate and not {"triple", "subset"}.intersection(args.families):
+        parser.error("--learned-call-gate requires the triple or subset family")
     if not isfinite(args.seconds) or args.seconds <= 0:
         parser.error("--seconds must be finite and positive")
     if any(not 0 < gate <= 1 for gate in args.heuristic_gates):
@@ -727,6 +826,7 @@ def main():
     sets = split_queries(args)
     families = tuple(args.families)
     train_pointer = "subset" in families and args.pointer_il_epochs > 0
+    train_gate = args.pointer_call_gate or args.learned_call_gate
     checker = FragmentCheck(graph, args.check_device, args.work_budget, args.check_batch)
     events = args.decision_events
     args.decision_events = False
@@ -737,6 +837,7 @@ def main():
     manifest = dict(params={**vars(args), "decision_events": events},
                                           neugn_max_depth=NEUGN_MAX_DEPTH,
                                           selector_training=dict(objective="supervised_gross_savings",
+                                                                 call_gate_objective="signed_log_net_ms" if train_gate else None,
                                                                  pointer_imitation_epochs=args.pointer_il_epochs if train_pointer else 0,
                                                                  pointer_reinforcement_epochs=args.pointer_rl_epochs if train_pointer else 0),
                                           command=sys.argv, torch=torch.__version__, host=platform.platform(),
@@ -768,24 +869,38 @@ def main():
     graph_model = train_ranker(sets["train"], index, data, args)
     learned = {}
     pointers = {}
+    call_gates = {}
+    gate_output = ((args.out / "call_gate_training.jsonl").open("w", buffering=1)
+                   if train_gate else nullcontext())
     with ((args.out / "selector_training_epochs.jsonl").open("w", buffering=1) as stream,
-          (args.out / "pointer_training_epochs.jsonl").open("w", buffering=1) as pointer_log):
+          (args.out / "pointer_training_epochs.jsonl").open("w", buffering=1) as pointer_log,
+          gate_output as gate_log):
         for ranker in RANKERS:
             print(f"{args.graph}: labeling and training {ranker} selectors", flush=True)
-            pointer_rows = [] if train_pointer else None
+            state_rows = [] if train_pointer or train_gate else None
             training, validation = [label_traces(sets[split], split, ranker, index, teacher, data,
                                                 graph_model, checker, args, families,
-                                                pointer_rows if split == "train" else None)
+                                                state_rows if split == "train" else None)
                                     for split in ("train", "validation")]
             for family in families:
                 learned[ranker, family] = fit_model(training[family], validation[family], args,
                                                     ranker, family, stream)
             del training, validation
-            if pointer_rows is not None:
-                pointers[ranker] = fit_pointer(pointer_rows, ranker, checker, args, pointer_log)
-                pointers[ranker].update(fit_pointer(pointer_rows, ranker, checker, args, pointer_log, max_size=3))
+            if train_pointer:
+                pointers[ranker] = fit_pointer(state_rows, ranker, checker, args, pointer_log)
+                pointers[ranker].update(fit_pointer(state_rows, ranker, checker, args, pointer_log, max_size=3))
+            if gate_log is not None:
+                policies = {}
+                if args.learned_call_gate:
+                    policies.update((f"{family}_learned", (family, dict(model=learned[ranker, family])))
+                                    for family in families if family in ("triple", "subset"))
+                if args.pointer_call_gate:
+                    policies.update((f"subset_{tag}", ("subset", dict(pointer=pointer)))
+                                    for tag, pointer in pointers[ranker].items())
+                print(f"{args.graph}: labeling and training {ranker} call gates", flush=True)
+                call_gates[ranker] = fit_call_gates(state_rows, policies, ranker, checker, args, gate_log)
     chosen, selected = calibrate(sets["validation"], index, teacher, data, args, graph_model,
-                                 checker, families, learned)
+                                 checker, families, learned, call_gates)
     args.decision_events = events
     for _, options in selected.values():
         options["policy"].events = events
