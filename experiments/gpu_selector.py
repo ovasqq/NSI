@@ -556,12 +556,15 @@ def fit_pointer(rows, ranker, checker, args, stream, *, max_size=None):
     return checkpoints
 
 
+def empty_selector_weights():
+    return tuple(np.zeros(shape, dtype=np.float32) for shape in ((1, FEATURE_COUNT), (1,), (1, 1), (1,)))
+
+
 def fit_model(rows, validation, args, ranker, family, stream, *, signed=False):
     if not rows:
         print(json.dumps(dict(ranker=ranker, family=family, epoch=0, examples=0,
                               status="no_eligible_training_fragments")), file=stream)
-        return (np.zeros((1, FEATURE_COUNT), dtype=np.float32), np.zeros(1, dtype=np.float32),
-                np.zeros((1, 1), dtype=np.float32), np.zeros(1, dtype=np.float32))
+        return empty_selector_weights()
 
     def dataset(records):
         if not records:
@@ -636,6 +639,73 @@ def fit_call_gates(rows, policies, ranker, checker, args, stream):
             thresholds = sorted({0., *map(float, np.quantile(scores, (.5, .75, .9)))})
             gates[tag] = (family, options, weights, thresholds)
     return gates
+
+
+def restore_selectors(source, args, families, train_pointer):
+    state = torch.load(source / "structural_mlp.pt", map_location="cpu", weights_only=True)
+    width, state_dim = state["state.weight"].shape
+    model = JointModel(state_dim, state["rank.weight"].shape[0], state["check.weight"].shape[0], width)
+    model.load_state_dict(state)
+    graph_model = Inference.from_model(model)
+
+    def weights(path):
+        layers = torch.load(path, map_location="cpu", weights_only=True)
+        return tuple(layers[key].numpy() for key in ("0.weight", "0.bias", "2.weight", "2.bias"))
+
+    learned, pointers, call_gates = {}, {}, {}
+    with (source / "selector_training_epochs.jsonl").open() as stream:
+        empty = {(row["ranker"], row["family"]) for line in stream if line.endswith("\n")
+                 for row in (json.loads(line),) if row.get("status") == "no_eligible_training_fragments"}
+    threshold_file = source / "call_gate_thresholds.json"
+    saved_thresholds = json.loads(threshold_file.read_text()) if threshold_file.exists() else {}
+    unavailable = set()
+    if args.learned_call_gate or args.pointer_call_gate:
+        with (source / "call_gate_training.jsonl").open() as stream:
+            unavailable = {(row["ranker"], row["mode"]) for line in stream
+                           for row in (json.loads(line),) if row.get("stage") == "no_eligible_states"}
+        if not saved_thresholds:
+            print("Original gate threshold candidates were not saved; recalibrating on a fixed grid.", flush=True)
+    no_witness = set()
+    if train_pointer:
+        with (source / "pointer_training_epochs.jsonl").open() as stream:
+            no_witness = {(row["ranker"], row["variant"]) for line in stream
+                          for row in (json.loads(line),) if row.get("stage") == "dataset" and row["witnesses"] == 0}
+    for ranker in RANKERS:
+        policies = {}
+        for family in families:
+            path = source / f"{ranker}_{family}_selector.pt"
+            if not path.exists() and (ranker, family) in empty:
+                learned[ranker, family] = empty_selector_weights()
+            else:
+                learned[ranker, family] = weights(path)
+            if args.learned_call_gate and family in ("triple", "subset"):
+                policies[f"{family}_learned"] = (family, dict(model=learned[ranker, family]))
+        pointers[ranker] = {}
+        if train_pointer:
+            for variant, max_size in (("pointer", None), ("pointer_three", 3)):
+                prefix = f"{ranker}_subset_{variant}"
+                tags = [f"{variant}_il", *(f"{variant}_rl_{epoch}"
+                        for epoch in sorted({10, 20, args.pointer_rl_epochs})
+                        if 0 < epoch <= args.pointer_rl_epochs)]
+                if not (source / f"{prefix}_il.pt").is_file() and (ranker, variant) in no_witness:
+                    continue
+                for tag in tags:
+                    path = source / f"{ranker}_subset_{tag}.pt"
+                    pointer = TriplePointer(args.train_device, variable_size=True, allow_skip=True, max_size=max_size)
+                    pointer.load_state_dict(torch.load(path, map_location="cpu", weights_only=True))
+                    pointers[ranker][tag] = pointer.eval()
+                    if args.pointer_call_gate:
+                        policies[f"subset_{tag}"] = ("subset", dict(pointer=pointer))
+        call_gates[ranker] = {}
+        for tag, (family, options) in policies.items():
+            path = source / f"{ranker}_{tag}_call_gate_selector.pt"
+            if not path.exists() and (ranker, tag) in unavailable:
+                continue
+            gate_weights = weights(path)
+            # Legacy runs saved weights but not the original score quantiles.
+            thresholds = saved_thresholds.get(ranker, {}).get(tag, [-.5, -.1, 0., .1])
+            call_gates[ranker][tag] = (family, options, gate_weights, thresholds)
+    return graph_model, learned, pointers, call_gates
 
 
 def calibrate(items, index, teacher, data, args, graph_model, checker, families, learned, call_gates):
@@ -771,6 +841,8 @@ def main():
                         help="Write individual selector and rank calls to test JSONL")
     parser.add_argument("--label-logs", action=argparse.BooleanOptionalAction, default=True,
                         help="Write compressed per-fragment label diagnostics")
+    parser.add_argument("--reuse-selectors-from", type=Path,
+                        help="Load completed selector, gate and structural ranker training from a previous run")
     parser.add_argument("--reuse-pointer-from", type=Path,
                         help="Restore completed Pointer stages from a compatible results directory")
     parser.add_argument("--pointer-call-gate", action="store_true",
@@ -850,55 +922,68 @@ def main():
                                                        for path in args.query_dir.glob("size*.json")},
                                           splits={key: [query_id(item) for item in items]
                                                   for key, items in sets.items()})
-    if args.reuse_pointer_from is not None:
+    if args.reuse_selectors_from and args.reuse_pointer_from:
+        parser.error("Choose one checkpoint source")
+    reuse_from = args.reuse_selectors_from or args.reuse_pointer_from
+    if reuse_from is not None:
         try:
-            old = json.loads((args.reuse_pointer_from / "manifest.json").read_text())
+            old = json.loads((reuse_from / "manifest.json").read_text())
         except (OSError, ValueError) as error:
             parser.error(f"Cannot read the earlier manifest: {error}")
         fields = ("graph", "splits", "query_files", "checkpoint_sha256", "neugn_max_depth")
         settings = ("families", "seed", "seconds", "budget", "samples", "proposals", "work_budget",
                     "rank_epochs", "negatives", "pointer_il_epochs", "pointer_rl_epochs", "pointer_states",
                     "pointer_batch_size", "device", "train_device", "check_device", "check_batch")
+        if args.reuse_selectors_from:
+            settings += ("selector_epochs", "pointer_call_gate", "learned_call_gate", "call_gate_states")
         mismatches = [key for key in fields if old.get(key) != manifest[key]]
         mismatches += [key for key in settings if old.get("params", {}).get(key)
                        != json.loads(json.dumps(vars(args)[key]))]
         if mismatches:
-            parser.error(f"Incompatible Pointer training manifest: {', '.join(mismatches)}")
+            parser.error(f"Incompatible training manifest: {', '.join(mismatches)}")
     dump(args.out / "manifest.json", manifest)
-    print(f"{args.graph}: training structural MLP", flush=True)
-    graph_model = train_ranker(sets["train"], index, data, args)
-    learned = {}
-    pointers = {}
-    call_gates = {}
-    gate_output = ((args.out / "call_gate_training.jsonl").open("w", buffering=1)
-                   if train_gate else nullcontext())
-    with ((args.out / "selector_training_epochs.jsonl").open("w", buffering=1) as stream,
-          (args.out / "pointer_training_epochs.jsonl").open("w", buffering=1) as pointer_log,
-          gate_output as gate_log):
-        for ranker in RANKERS:
-            print(f"{args.graph}: labeling and training {ranker} selectors", flush=True)
-            state_rows = [] if train_pointer or train_gate else None
-            training, validation = [label_traces(sets[split], split, ranker, index, teacher, data,
-                                                graph_model, checker, args, families,
-                                                state_rows if split == "train" else None)
-                                    for split in ("train", "validation")]
-            for family in families:
-                learned[ranker, family] = fit_model(training[family], validation[family], args,
-                                                    ranker, family, stream)
-            del training, validation
-            if train_pointer:
-                pointers[ranker] = fit_pointer(state_rows, ranker, checker, args, pointer_log)
-                pointers[ranker].update(fit_pointer(state_rows, ranker, checker, args, pointer_log, max_size=3))
-            if gate_log is not None:
-                policies = {}
-                if args.learned_call_gate:
-                    policies.update((f"{family}_learned", (family, dict(model=learned[ranker, family])))
-                                    for family in families if family in ("triple", "subset"))
-                if args.pointer_call_gate:
-                    policies.update((f"subset_{tag}", ("subset", dict(pointer=pointer)))
-                                    for tag, pointer in pointers[ranker].items())
-                print(f"{args.graph}: labeling and training {ranker} call gates", flush=True)
-                call_gates[ranker] = fit_call_gates(state_rows, policies, ranker, checker, args, gate_log)
+    if args.reuse_selectors_from:
+        print(f"Restoring trained ranker, selectors and gates from {args.reuse_selectors_from}", flush=True)
+        graph_model, learned, pointers, call_gates = restore_selectors(
+            args.reuse_selectors_from, args, families, train_pointer)
+    else:
+        print(f"{args.graph}: training structural MLP", flush=True)
+        graph_model = train_ranker(sets["train"], index, data, args)
+        learned = {}
+        pointers = {}
+        call_gates = {}
+        gate_output = ((args.out / "call_gate_training.jsonl").open("w", buffering=1)
+                       if train_gate else nullcontext())
+        with ((args.out / "selector_training_epochs.jsonl").open("w", buffering=1) as stream,
+              (args.out / "pointer_training_epochs.jsonl").open("w", buffering=1) as pointer_log,
+              gate_output as gate_log):
+            for ranker in RANKERS:
+                print(f"{args.graph}: labeling and training {ranker} selectors", flush=True)
+                state_rows = [] if train_pointer or train_gate else None
+                training, validation = [label_traces(sets[split], split, ranker, index, teacher, data,
+                                                    graph_model, checker, args, families,
+                                                    state_rows if split == "train" else None)
+                                        for split in ("train", "validation")]
+                for family in families:
+                    learned[ranker, family] = fit_model(training[family], validation[family], args,
+                                                        ranker, family, stream)
+                del training, validation
+                if train_pointer:
+                    pointers[ranker] = fit_pointer(state_rows, ranker, checker, args, pointer_log)
+                    pointers[ranker].update(fit_pointer(state_rows, ranker, checker, args, pointer_log, max_size=3))
+                if gate_log is not None:
+                    policies = {}
+                    if args.learned_call_gate:
+                        policies.update((f"{family}_learned", (family, dict(model=learned[ranker, family])))
+                                        for family in families if family in ("triple", "subset"))
+                    if args.pointer_call_gate:
+                        policies.update((f"subset_{tag}", ("subset", dict(pointer=pointer)))
+                                        for tag, pointer in pointers[ranker].items())
+                    print(f"{args.graph}: labeling and training {ranker} call gates", flush=True)
+                    call_gates[ranker] = fit_call_gates(state_rows, policies, ranker, checker, args, gate_log)
+        del state_rows
+    dump(args.out / "call_gate_thresholds.json",
+         {ranker: {tag: gate[3] for tag, gate in gates.items()} for ranker, gates in call_gates.items()})
     chosen, selected = calibrate(sets["validation"], index, teacher, data, args, graph_model,
                                  checker, families, learned, call_gates)
     args.decision_events = events
