@@ -24,6 +24,7 @@ from torch.nn import functional as F
 
 from data.loaders import load
 from experiments.deep_pruning import fingerprint
+from experiments.residual_policy import fit_cost_ensemble, predict_cost_deltas
 from experiments.joint_search import (benchmark, compare_pilot, indexed_space, paired_summary,
                                      rank_examples, run)
 from models.fragment import manual_fragment, proposals as connected_proposals
@@ -31,9 +32,11 @@ from models.joint_dfs import Inference, JointModel, vertex_features
 from models.pruning_controller import checkpoint_digest
 from models.triple_pointer import TriplePointer
 from queries.storage import load_query_set
-from search.dynamic_dfs import dynamic_search
+from search.dynamic_dfs import AC3_MIN_REMAINING, dynamic_search
 from search.gpu_fragments import FRAGMENT_SIZE, FragmentCheck
 from search.nlf_index import NLFIndex
+from search.residual_proofs import ProofCache
+from search.pruning import ResidualPruner
 from train.train_neugn import load_model
 
 RANKERS = ("neugn", "mlp", "dynamic")
@@ -177,6 +180,21 @@ def gate_features(space, domains):
             widths.count(1) / len(widths)]
 
 
+def transition_features(space, domains, parent):
+    base = gate_features(space, domains)
+    removed = largest = shrunk = new_singletons = 0
+    for u, current in domains.items():
+        width = len(current)
+        drop = len(parent[u]) - width
+        if drop > 0:
+            removed += drop
+            largest = max(largest, drop)
+            shrunk += 1
+            new_singletons += width == 1
+    return [*base, log1p(removed), log1p(largest), shrunk / len(domains),
+            new_singletons / len(domains)]
+
+
 def mlp_scores(weights, inputs):
     first_weight, first_bias, last_weight, last_bias = weights
     return (np.maximum(inputs @ first_weight.T + first_bias, 0.) @ last_weight.T + last_bias).ravel()
@@ -185,7 +203,7 @@ def mlp_scores(weights, inputs):
 class Policy:
     def __init__(self, family, checker, args, parameter, model=None, kernel="matrix", *,
                  check_family=None, subset_refinement=True, pointer=None, call_gate=None,
-                 external_skip=False):
+                 external_skip=False, proof_cache=False):
         self.family, self.checker = family, checker
         self.limit, self.events = args.proposals, args.decision_events
         self.parameter, self.model, self.kernel = parameter, model, kernel
@@ -196,10 +214,22 @@ class Policy:
         self.external_skip = external_skip or call_gate is not None
         self.min_size = FRAGMENT_SIZE[family]
         self.records = []
+        self.cache = ProofCache() if proof_cache else None
 
     def __call__(self, space, domains, anchor, stats):
         depth = space.q.n - len(domains)
         gate_event = {}
+        if self.cache is not None and self.cache.entries:
+            tick = perf_counter()
+            conflict = self.cache.conflict(domains)
+            stats["cache_seconds"] += perf_counter() - tick
+            stats["cache_lookups"] += 1
+            if conflict is not None:
+                stats["cache_fragment_cuts"] += 1
+                if self.events:
+                    self.records.append(dict(depth=depth, decision="cache_fragment",
+                                             selector_seconds=0., checker_seconds=0.))
+                return True
         if self.call_gate is not None:
             tick = perf_counter()
             weights, threshold = self.call_gate
@@ -222,6 +252,8 @@ class Policy:
         start = perf_counter()
         options = ([] if self.pointer is not None else
                    proposals(space, domains, self.family, self.limit, self.checker.budget))
+        stats["proposal_seconds"] += perf_counter() - start
+        selection_start = perf_counter()
         eligible = [(fragment, work) for fragment, work in options if work <= self.checker.budget]
         fragment = None
         score = None
@@ -246,6 +278,7 @@ class Policy:
             score = float(scores[best])
             if self.external_skip or score > self.parameter:
                 fragment = eligible[best][0]
+        stats["selection_seconds"] += perf_counter() - selection_start
         decision_seconds = perf_counter() - start
         stats["decisions"] += 1
         stats["decision_seconds"] += decision_seconds
@@ -270,6 +303,10 @@ class Policy:
             stats[f"check_size_{len(fragment)}"] += 1
             stats[decision] += 1
             if supported is False:
+                if self.cache is not None:
+                    tick = perf_counter()
+                    self.cache.add_fragment(fragment, domains)
+                    stats["cache_seconds"] += perf_counter() - tick
                 stats[f"proved_{self.family}"] += 1
                 stats[f"proved_depth_{depth}"] += 1
                 stats[f"proved_size_{len(fragment)}"] += 1
@@ -283,21 +320,61 @@ class Policy:
         return decision == "contradiction"
 
 
-def run_ranker(space, teacher, data, args, ranker, *, graph_model, policy=None, observe=None):
+class EventStarPolicy(Policy):
+    """Decide whether to call the star selector using a parent-to-child transition."""
+
+    def __init__(self, checker, args, model, kind, gate, threshold):
+        super().__init__("injective_star", checker, args, None, model=model, external_skip=True)
+        self.kind, self.gate, self.threshold = kind, gate, threshold
+
+    def check_transition(self, space, domains, anchor, stats, parent):
+        tick = perf_counter()
+        inputs = transition_features(space, domains, parent)
+        stats["event_feature_seconds"] += perf_counter() - tick
+        if self.kind == "rule":
+            score = inputs[6]
+        elif self.kind == "mlp":
+            score = float(mlp_scores(self.gate, np.asarray(inputs, dtype=np.float32))[0])
+        else:
+            score = -predict_cost_deltas(self.gate, inputs)[0]
+        elapsed = perf_counter() - tick
+        depth = space.q.n - len(domains)
+        stats["gate_calls"] += 1
+        stats["gate_seconds"] += elapsed
+        stats["gate_max_seconds"] = max(stats["gate_max_seconds"], elapsed)
+        stats[f"gate_calls_depth_{depth}"] += 1
+        if score >= self.threshold:
+            result = super().__call__(space, domains, anchor, stats)
+            if self.events:
+                self.records[-1].update(gate_score=score, gate_seconds=elapsed)
+            return result
+        stats["gate_skips"] += 1
+        stats[f"gate_skips_depth_{depth}"] += 1
+        if self.events:
+            self.records.append(dict(depth=depth, decision="gate_skip", gate_score=score,
+                                     gate_seconds=elapsed, selector_seconds=0., checker_seconds=0.))
+        return False
+
+
+def run_ranker(space, teacher, data, args, ranker, *, graph_model, policy=None, observe=None,
+               observe_parent=False, ac3_mode=None, predict_ac3=None):
     rank_events = [] if args.decision_events else None
     if policy is not None:
         policy.records.clear()
+        if policy.cache is not None:
+            policy.cache.entries.clear()
     if ranker == "dynamic":
         result = dynamic_search(space, args, False, policy=policy, observe=observe, profile=True,
-                                rank_events=rank_events)
+                                rank_events=rank_events, observe_parent=observe_parent,
+                                ac3_mode=ac3_mode, predict_ac3=predict_ac3)
     else:
-        def collect(_representation, frame, depth, step):
-            return observe(frame.domains, depth, step)
+        def collect(_representation, frame, depth, step, *parent):
+            return observe(frame.domains, depth, step, *parent)
         mode = "neugn_forward" if ranker == "neugn" else "joint_graph_rank"
         result = run(space, teacher, data, args, mode, graph_model=graph_model, rank_all_depths=False,
                      triple_policy=policy, observe=None if observe is None else collect,
                      observe_anchor=False, measure_first_match=True, store_embedding=True,
-                     rank_events=rank_events)
+                     rank_events=rank_events, observe_parent=observe_parent)
     for field in ("rank_calls", "rank_seconds", "rank_setup_seconds", "state_seconds", "cut_empty", "direct_cuts", "decisions",
                   "decision_seconds", "decision_max_seconds", "skips", "checker_calls", "check_seconds",
                   "check_max_seconds", "supported", "contradiction", "unknown",
@@ -366,7 +443,7 @@ def train_ranker(items, index, data, args):
 
 
 def label_traces(items, split, ranker, index, teacher, data, graph_model, checker, args, families,
-                 pointer_rows=None):
+                 pointer_rows=None, event_rows=None):
     samples = defaultdict(list)
     rng = Random(args.seed)
     name = f"{split}_{ranker}"
@@ -381,14 +458,16 @@ def label_traces(items, split, ranker, index, teacher, data, graph_model, checke
             prep = perf_counter() - start
             seen, pools = Counter(), defaultdict(list)
 
-            def observe(domains, depth, step):
+            def observe(domains, depth, step, parent=None):
                 seen[depth] += 1
                 pool = pools[depth]
                 slot = len(pool) if len(pool) < args.samples else rng.randrange(seen[depth])
                 if slot >= args.samples:
                     return None
-                tick = perf_counter()
                 row = dict(domains=domains, depth=depth, entry_step=step)
+                if event_rows is not None:
+                    row["event_features"] = transition_features(space, domains, parent)
+                tick = perf_counter()
                 if slot == len(pool):
                     pool.append(row)
                 else:
@@ -399,7 +478,8 @@ def label_traces(items, split, ranker, index, teacher, data, graph_model, checke
                                complete=complete)
                 return finish
 
-            record = run_ranker(space, teacher, data, args, ranker, graph_model=graph_model, observe=observe)
+            record = run_ranker(space, teacher, data, args, ranker, graph_model=graph_model, observe=observe,
+                                observe_parent=event_rows is not None)
             rows = [row for pool in pools.values() for row in pool]
             family_stats = {}
             for family in families:
@@ -444,6 +524,10 @@ def label_traces(items, split, ranker, index, teacher, data, graph_model, checke
                 pointer_rows.extend((key, space, row["domains"], row["branch_seconds"],
                                      row.get("witness", (0, 0, ()))[2],
                                      row.get("witness_three", (0, 0, ()))[2]) for row in rows)
+            if event_rows is not None:
+                event_rows.extend((key, space, row["domains"], row["branch_seconds"], row["event_features"])
+                                  for row in rows if len(row["domains"]) >= min(
+                                      AC3_MIN_REMAINING, FRAGMENT_SIZE["injective_star"]))
             print(json.dumps(dict(query=key, prepare_seconds=prep, trace=record,
                                   sampled_states=len(rows), visited_states=sum(seen.values()),
                                   by_family=family_stats)), file=traces)
@@ -560,7 +644,7 @@ def empty_selector_weights():
     return tuple(np.zeros(shape, dtype=np.float32) for shape in ((1, FEATURE_COUNT), (1,), (1, 1), (1,)))
 
 
-def fit_model(rows, validation, args, ranker, family, stream, *, signed=False):
+def fit_model(rows, validation, args, ranker, family, stream, *, signed=False, binary=False):
     if not rows:
         print(json.dumps(dict(ranker=ranker, family=family, epoch=0, examples=0,
                               status="no_eligible_training_fragments")), file=stream)
@@ -570,9 +654,11 @@ def fit_model(rows, validation, args, ranker, family, stream, *, signed=False):
         if not records:
             return None
         keys, inputs, rewards = zip(*records)
-        device = "cpu" if signed else args.train_device
+        device = "cpu" if signed or binary else args.train_device
         targets = (torch.tensor([copysign(log1p(abs(reward)), reward) for reward in rewards])
-                   if signed else torch.tensor(rewards, device=device).log1p())
+                   if signed else torch.tensor(rewards, device=device))
+        if not (signed or binary):
+            targets = targets.log1p()
         return keys, torch.tensor(inputs, device=device), targets
 
     def report(split):
@@ -580,7 +666,7 @@ def fit_model(rows, validation, args, ranker, family, stream, *, signed=False):
             return None
         keys, inputs, rewards = split
         with torch.no_grad():
-            error = F.smooth_l1_loss(model(inputs).flatten(), rewards, reduction="none").cpu().tolist()
+            error = loss_fn(model(inputs).flatten(), rewards, reduction="none").cpu().tolist()
         groups = defaultdict(list)
         for key, value in zip(keys, error, strict=True):
             groups[key].append(value)
@@ -590,13 +676,20 @@ def fit_model(rows, validation, args, ranker, family, stream, *, signed=False):
 
     train, heldout = dataset(rows), dataset(validation)
     _, x, y = train
+    loss_fn = F.smooth_l1_loss
+    if binary:
+        positives = float(y.sum())
+        pos_weight = y.new_tensor((len(y) - positives) / positives if 0 < positives < len(y) else 1.)
+        def loss_fn(logits, targets, *, reduction="mean"):
+            return F.binary_cross_entropy_with_logits(logits, targets, pos_weight=pos_weight,
+                                                     reduction=reduction)
     model = nn.Sequential(nn.Linear(x.shape[1], 24), nn.ReLU(), nn.Linear(24, 1)).to(x.device)
     opt = torch.optim.AdamW(model.parameters(), lr=.003)
     rng = np.random.default_rng(args.seed)
     for epoch in range(1, args.selector_epochs + 1):
         start = perf_counter()
         for batch in np.array_split(rng.permutation(len(x)), (len(x) + 127) // 128):
-            loss = F.smooth_l1_loss(model(x[batch]).flatten(), y[batch])
+            loss = loss_fn(model(x[batch]).flatten(), y[batch])
             opt.zero_grad()
             loss.backward()
             opt.step()
@@ -708,7 +801,70 @@ def restore_selectors(source, args, families, train_pointer):
     return graph_model, learned, pointers, call_gates
 
 
-def calibrate(items, index, teacher, data, args, graph_model, checker, families, learned, call_gates):
+def fit_event_star(rows, model, ranker, checker, args, stream):
+    policy = Policy("injective_star", checker, args, None, model=model, external_skip=True)
+    rows = [row for row in rows if len(row[2]) >= policy.min_size]
+    if not rows:
+        raise ValueError(f"No eligible star transition states for {ranker}")
+    sampled = Random(args.seed).sample(rows, min(len(rows), args.call_gate_states))
+    labels = []
+    with torch.no_grad():
+        for key, space, domains, branch_seconds, inputs in sampled:
+            stats = Counter()
+            proved = policy(space, domains, None, stats)
+            net_ms = 1000 * ((branch_seconds if proved else 0.) -
+                             stats["decision_seconds"] - stats["check_seconds"])
+            labels.append((key, inputs, net_ms))
+    print(json.dumps(dict(ranker=ranker, stage="event_labels", examples=len(labels),
+                          positive=sum(reward > 0 for _, _, reward in labels))), file=stream)
+    weights = fit_model(labels, [], args, ranker, "event_star", stream, signed=True)
+    matrix = np.asarray([inputs for _, inputs, _ in labels], dtype=np.float32)
+    rewards = np.asarray([copysign(log1p(abs(y)), y) for _, _, y in labels])
+    ensemble = fit_cost_ensemble(matrix, np.column_stack((np.zeros_like(rewards), -rewards)))
+    dump(args.out / f"{ranker}_event_star_ensemble.json", ensemble)
+    candidates = {"rule": (None, [log1p(n) for n in (1, 4, 16)])}
+    for kind, gate, scores in (
+        ("mlp", weights, mlp_scores(weights, matrix)),
+        ("ensemble", ensemble, [-predict_cost_deltas(ensemble, x)[0] for x in matrix]),
+    ):
+        candidates[kind] = (gate, sorted({0., *map(float, np.quantile(scores, (.5, .9)))}))
+    return candidates
+
+
+def fit_ac3_predictor(rows, args, stream):
+    rows = [row for row in rows if len(row[2]) >= AC3_MIN_REMAINING]
+    sampled = Random(args.seed).sample(rows, min(len(rows), args.call_gate_states))
+    if not sampled:
+        raise ValueError("No eligible transition states for AC-3 labeling")
+    labels = []
+    started = perf_counter()
+    pruners = {}
+    for key, space, domains, _, inputs in sampled:
+        if key not in pruners:
+            pruners[key] = ResidualPruner(space, "forward")
+        conflict = not pruners[key].check_arcs(domains.copy())
+        labels.append((key, inputs, float(conflict)))
+    positives = sum(y for _, _, y in labels)
+    print(json.dumps(dict(ranker="dynamic", stage="ac3_labels", examples=len(labels),
+                          positive=int(positives), seconds=perf_counter() - started)), file=stream)
+    weights = fit_model(labels, [], args, "dynamic", "ac3_prediction", stream, binary=True)
+    thresholds = [None]
+    if positives:
+        matrix = np.asarray([x for _, x, _ in labels], dtype=np.float32)
+        thresholds[:0] = sorted(set(map(float, np.quantile(mlp_scores(weights, matrix), (.75, .9, .98)))))
+    dump(args.out / "ac3_threshold_candidates.json", thresholds)
+    return weights, thresholds
+
+
+def ac3_options(mode, weights, threshold):
+    def predict(space, domains, parent):
+        inputs = np.asarray(transition_features(space, domains, parent), dtype=np.float32)
+        return float(mlp_scores(weights, inputs)[0]) >= threshold
+
+    return dict(ac3_mode=mode, predict_ac3=None if threshold is None else predict)
+
+
+def calibrate(items, index, teacher, data, args, graph_model, checker, families, learned, call_gates, event_stars, ac3_predictor):
     modes = {f"{ranker}_base": (ranker, {}) for ranker in RANKERS}
     candidates = {}
     for ranker in RANKERS:
@@ -732,6 +888,24 @@ def calibrate(items, index, teacher, data, args, graph_model, checker, families,
                 candidates[name][candidate] = threshold
                 modes[candidate] = (ranker, dict(policy=Policy(
                     family, checker, args, None, call_gate=(weights, threshold), **options)))
+        for kind, (gate, thresholds) in event_stars.get(ranker, {}).items():
+            name = f"{ranker}_injective_star_event_{kind}"
+            candidates[name] = {}
+            for i, threshold in enumerate(thresholds):
+                tag = f"{name}_{i}"
+                candidates[name][tag] = threshold
+                modes[tag] = (ranker, dict(policy=EventStarPolicy(
+                    checker, args, learned[ranker, "injective_star"], kind, gate, threshold)))
+    if ac3_predictor is not None:
+        weights, thresholds = ac3_predictor
+        modes["dynamic_ac3_exact"] = ("dynamic", dict(ac3_mode="exact"))
+        for mode in ("selective", "defer"):
+            name = f"dynamic_ac3_{mode}"
+            candidates[name] = {}
+            for i, threshold in enumerate(thresholds):
+                tag = f"{name}_{i}"
+                candidates[name][tag] = threshold
+                modes[tag] = ("dynamic", ac3_options(mode, weights, threshold))
     with torch.no_grad():
         records = benchmark(items, modes, index, teacher, data, args, dict(graph_model=graph_model),
                             args.out / "validation_search.jsonl", args.validation_repeats,
@@ -746,6 +920,8 @@ def calibrate(items, index, teacher, data, args, graph_model, checker, families,
         best = min(candidates_for_policy, key=priority)
         chosen[name] = candidates_for_policy[best]
         selected[name] = modes[best]
+    if ac3_predictor is not None:
+        selected["dynamic_ac3_exact"] = modes["dynamic_ac3_exact"]
     dump(args.out / "validation_summary.json", dict(chosen=chosen, summary=summary))
     return chosen, selected
 
@@ -767,8 +943,11 @@ def summarize(path, records, modes, families):
                 total_calls = sum(t[count_field] for runs in trials for t in runs)
                 entry[count_field] = total_calls / len(trials[0])
                 entry[f"{phase}_mean_us_per_call"] = 1e6 * total_time / total_calls if total_calls else None
-            for field in ("gate_seconds", "gate_skips"):
-                entry[field] = sum(t[field] for runs in trials for t in runs) / len(trials[0])
+            for field in ("gate_seconds", "gate_skips", "proposal_seconds",
+                          "selection_seconds", "event_feature_seconds", "cache_seconds",
+                          "cache_lookups", "cache_fragment_cuts", "ac3_prediction_calls",
+                          "ac3_prediction_seconds", "ac3_predicted_conflicts"):
+                entry[field] = sum(t.get(field, 0) for runs in trials for t in runs) / len(trials[0])
         return summary
 
     panels = {}
@@ -776,6 +955,10 @@ def summarize(path, records, modes, families):
         base = f"{ranker}_base"
         panel = tuple(mode for mode in modes if mode.startswith(ranker + "_"))
         comparisons = {base: compare_pilot(records, panel, base)}
+        if ranker == "dynamic" and "dynamic_ac3_exact" in modes:
+            ac3_modes = tuple(mode for mode in panel if mode.startswith("dynamic_ac3_"))
+            for reference in ("dynamic_ac3_exact", "dynamic_ac3_selective"):
+                comparisons[reference] = compare_pilot(records, ac3_modes, reference)
         for gated in panel:
             if gated.endswith("_gated"):
                 original = gated.removesuffix("_gated")
@@ -798,6 +981,11 @@ def summarize(path, records, modes, families):
                                             if name.startswith(prefix + "_rl_") and not name.endswith("_gated"))
                         comparisons.setdefault(imitation, {}).update(
                             compare_pilot(records, (*checkpoints, imitation), imitation))
+            if family == "injective_star":
+                event_peers = tuple(name for name in panel if name.startswith(f"{ranker}_injective_star_event_")
+                                    or name == learned + "_cache")
+                if event_peers:
+                    comparisons[learned] = compare_pilot(records, (learned, *event_peers), learned)
             comparisons[heuristic] = compare_pilot(records, (heuristic, learned, *peers), heuristic)
         panels[ranker] = comparisons
     groups = sorted({(row["size"], row["density"]) for row in records})
@@ -849,6 +1037,10 @@ def main():
                         help="Add a CPU MLP before each Pointer checkpoint")
     parser.add_argument("--learned-call-gate", action="store_true",
                         help="Add a CPU MLP before learned triple and subset selectors")
+    parser.add_argument("--ac3-defer", action="store_true",
+                        help="Compare exact, predicted-selective and deferred AC-3 on dynamic DFS")
+    parser.add_argument("--event-star", action="store_true",
+                        help="Compare event-triggered star policies and a proof cache")
     parser.add_argument("--progress", action=argparse.BooleanOptionalAction, default=True)
     for key, value in dict(train_queries=60, validation_queries=12, queries=60, repeats=2,
                            validation_repeats=1, budget=30000, samples=2, proposals=8,
@@ -922,6 +1114,10 @@ def main():
                                                        for path in args.query_dir.glob("size*.json")},
                                           splits={key: [query_id(item) for item in items]
                                                   for key, items in sets.items()})
+    if args.event_star and ("injective_star" not in families or args.reuse_selectors_from):
+        parser.error("--event-star requires injective_star and fresh selector training")
+    if args.ac3_defer and args.reuse_selectors_from:
+        parser.error("--ac3-defer requires training labels from the current run")
     if args.reuse_selectors_from and args.reuse_pointer_from:
         parser.error("Choose one checkpoint source")
     reuse_from = args.reuse_selectors_from or args.reuse_pointer_from
@@ -942,6 +1138,8 @@ def main():
         if mismatches:
             parser.error(f"Incompatible training manifest: {', '.join(mismatches)}")
     dump(args.out / "manifest.json", manifest)
+    event_stars = {}
+    ac3_predictor = None
     if args.reuse_selectors_from:
         print(f"Restoring trained ranker, selectors and gates from {args.reuse_selectors_from}", flush=True)
         graph_model, learned, pointers, call_gates = restore_selectors(
@@ -960,9 +1158,12 @@ def main():
             for ranker in RANKERS:
                 print(f"{args.graph}: labeling and training {ranker} selectors", flush=True)
                 state_rows = [] if train_pointer or train_gate else None
+                train_ac3 = args.ac3_defer and ranker == "dynamic"
+                event_rows = [] if args.event_star or train_ac3 else None
                 training, validation = [label_traces(sets[split], split, ranker, index, teacher, data,
                                                     graph_model, checker, args, families,
-                                                    state_rows if split == "train" else None)
+                                                    state_rows if split == "train" else None,
+                                                    event_rows if split == "train" else None)
                                         for split in ("train", "validation")]
                 for family in families:
                     learned[ranker, family] = fit_model(training[family], validation[family], args,
@@ -981,14 +1182,21 @@ def main():
                                         for tag, pointer in pointers[ranker].items())
                     print(f"{args.graph}: labeling and training {ranker} call gates", flush=True)
                     call_gates[ranker] = fit_call_gates(state_rows, policies, ranker, checker, args, gate_log)
-        del state_rows
+                if args.event_star:
+                    event_stars[ranker] = fit_event_star(
+                        event_rows, learned[ranker, "injective_star"], ranker, checker, args, stream)
+                if train_ac3:
+                    print(f"{args.graph}: labeling and training the AC-3 predictor", flush=True)
+                    ac3_predictor = fit_ac3_predictor(event_rows, args, stream)
+                del state_rows, event_rows
     dump(args.out / "call_gate_thresholds.json",
          {ranker: {tag: gate[3] for tag, gate in gates.items()} for ranker, gates in call_gates.items()})
     chosen, selected = calibrate(sets["validation"], index, teacher, data, args, graph_model,
-                                 checker, families, learned, call_gates)
+                                 checker, families, learned, call_gates, event_stars, ac3_predictor)
     args.decision_events = events
     for _, options in selected.values():
-        options["policy"].events = events
+        if "policy" in options:
+            options["policy"].events = events
     if "triangle" in families:
         for ranker in RANKERS:
             name = f"{ranker}_triangle_heuristic"
@@ -1000,6 +1208,11 @@ def main():
             name = f"{ranker}_subset_heuristic"
             selected[name + "_plain"] = (
                 ranker, dict(policy=Policy("subset", checker, args, chosen[name], subset_refinement=False)))
+        if args.event_star:
+            name = f"{ranker}_injective_star_learned"
+            selected[f"{name}_cache"] = (ranker, dict(policy=Policy(
+                "injective_star", checker, args, log1p(chosen[name]),
+                model=learned[ranker, "injective_star"], proof_cache=True)))
         if "injective_star" in families:
             name = f"{ranker}_injective_star_heuristic"
             selected[name + "_independent"] = (

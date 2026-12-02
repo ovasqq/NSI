@@ -58,7 +58,7 @@ def run(space, teacher, data_features, args, mode, *, light=None, graph_model=No
         costs=None, observe=None, store_embedding=False, margin=0., delay=None,
         reuse=True, cache_proofs=True, prefix=(), sample_prefix=None, neugn_heads=None,
         rank_all_depths=None, triple_policy=None, count_matches=False,
-        measure_first_match=False, observe_anchor=True, rank_events=None):
+        measure_first_match=False, observe_anchor=True, rank_events=None, observe_parent=False):
     start = perf_counter()
     deadline = start + args.seconds if args.seconds is not None else None
     pruner = ResidualPruner(space, "forward")
@@ -214,7 +214,10 @@ def run(space, teacher, data_features, args, mode, *, light=None, graph_model=No
         if triple_policy is not None and len(new) >= triple_policy.min_size:
             context = parent.ranking_context
             anchor = None if context is None else context[0]
-            if triple_policy(space, new, anchor, stats):
+            check = getattr(triple_policy, "check_transition", None)
+            conflict = (triple_policy(space, new, anchor, stats) if check is None
+                        else check(space, new, anchor, stats, parent.domains))
+            if conflict:
                 stats["closed_immediate"] += 1
                 return None
         if sample_prefix is not None and len(new) >= 2:
@@ -316,7 +319,9 @@ def run(space, teacher, data_features, args, mode, *, light=None, graph_model=No
             )
         if observe is not None:
             callbacks.update(
-                late_observer=lambda depth, domains, step: observe(representation, frames[depth], depth, step),
+                late_observer=lambda depth, domains, step: (
+                    observe(representation, frames[depth], depth, step, frames[depth-1].domains)
+                    if observe_parent else observe(representation, frames[depth], depth, step)),
                 late_depth=1, late_steps=0,
             )
     elif mode == "switch":

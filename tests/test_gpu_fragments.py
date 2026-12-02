@@ -180,3 +180,38 @@ def test_call_gate_skips_before_pointer_and_checks_when_allowed():
     pointer.assert_called_once_with(space, domains, None, allow_skip=False)
     assert (stats["gate_calls"], stats["gate_skips"], stats["decisions"], stats["checker_calls"]) == (2, 1, 1, 1)
     assert policy.records[1]["decision"] == "contradiction"
+
+
+def test_ac3_predicted_conflict_defers_a_satisfiable_branch():
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    from search.dynamic_dfs import dynamic_search
+
+    graph = Graph.from_edges(5, [(u, u + 1) for u in range(4)], list(range(5)))
+    space = SearchSpace(graph, graph, [np.array([u]) for u in range(5)], list(range(5)))
+
+    def defer(_space, _child, _parent):
+        return True
+
+    args = SimpleNamespace(seconds=None, budget=None)
+    baseline = dynamic_search(space, args, False)
+    restored = dynamic_search(space, args, False, ac3_mode="defer", predict_ac3=defer)
+    assert restored["embedding"] == baseline["embedding"] == list(range(5))
+    assert restored["steps"] == baseline["steps"] == 5
+    assert restored["defer_saved"] == restored["defer_resumed"] == 1
+    assert restored["defer_first_match"] == 1
+    assert restored["check_ac3"] == 1
+
+    args.budget = 1
+    stopped = dynamic_search(space, args, False, ac3_mode="defer", predict_ac3=defer)
+    assert stopped["outcome"] == "step_limit"
+    assert stopped["defer_remaining"] == 1
+    assert stopped.get("defer_resumed", 0) == 0
+
+    args.budget = None
+    overflow = dynamic_search(space, args, False, ac3_mode="defer", predict_ac3=defer, deferred_limit=0)
+    assert overflow["embedding"] == baseline["embedding"]
+    assert overflow["defer_overflow"] == 1
+    assert overflow.get("defer_saved", 0) == 0
