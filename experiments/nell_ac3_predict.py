@@ -10,11 +10,8 @@ from random import Random
 from time import perf_counter
 from types import SimpleNamespace
 
-import joblib
 import numpy as np
 import torch
-from sklearn.ensemble import ExtraTreesClassifier, HistGradientBoostingClassifier
-from sklearn.metrics import average_precision_score
 from tqdm import tqdm
 
 from data.loaders import load
@@ -95,11 +92,16 @@ def collect(items, split, index, args):
         for item in tqdm(items, desc=f"Label {split}"):
             space = indexed_space(item[-1].graph, index)
             pruner = ResidualPruner(space, "forward")
+            encode = None
+            if args.model == "transformer":
+                from experiments.nell_ac3_transformer import vertex_encoding
+
+                encode = vertex_encoding(space)
             traces = ("ranked", "shuffled") if split == "train" else ("ranked",)
             for trace in traces:
                 pools, seen = {}, Counter()
 
-                def observe(domains, depth, step, parent):
+                def observe(domains, depth, step, parent, mapping=None):
                     if depth > args.max_depth:
                         return
                     seen[depth] += 1
@@ -108,7 +110,8 @@ def collect(items, split, index, args):
                     if k < args.samples_per_depth:
                         tick = perf_counter()
                         inputs = state_features(space, domains, parent)
-                        row = (step, domains, inputs, perf_counter() - tick)
+                        graph_inputs = encode(domains, parent, mapping) if encode else {}
+                        row = (step, domains, inputs, perf_counter() - tick, graph_inputs)
                         if k == len(pool):
                             pool.append(row)
                         else:
@@ -117,16 +120,20 @@ def collect(items, split, index, args):
                 # Training explores more siblings. Validation and test stop at the first match.
                 dynamic_search(space, search_budget, False, count_matches=split == "train",
                                observe=observe, observe_parent=True,
+                               observe_mapping=encode is not None,
                                candidate_rng=exploration_rng if trace == "shuffled" else None)
                 for depth, pool in sorted(pools.items()):
-                    for step, domains, inputs, feature_seconds in sorted(pool, key=lambda row: row[0]):
+                    for step, domains, inputs, feature_seconds, graph_inputs in sorted(
+                            pool, key=lambda row: row[0]):
                         verdict = label_branch(space, pruner, domains, branch_budget)
                         print(json.dumps(dict(query=query_id(item), depth=depth, step=step, trace=trace,
                                               features=inputs, feature_seconds=feature_seconds,
-                                              **verdict)), file=out)
+                                              **graph_inputs, **verdict)), file=out)
 
 
 def train_models(rows, target, view, args, log):
+    from sklearn.ensemble import ExtraTreesClassifier, HistGradientBoostingClassifier
+
     columns = VIEWS[view]
     train = [(r["query"], [r["features"][i] for i in columns], float(r[target]))
              for r in rows if r[target] is not None]
@@ -182,6 +189,9 @@ def select_thresholds(rows, target, values, min_predictions):
 
 
 def evaluate(train, validation, test, args):
+    import joblib
+    from sklearn.metrics import average_precision_score
+
     results = {}
     with ((args.out / "training.jsonl").open("w", buffering=1) as log,
           (args.out / "test_scores.jsonl").open("w", buffering=1) as score_log):
@@ -221,6 +231,10 @@ def evaluate(train, validation, test, args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--graph", choices=("nell_planetoid",), default="nell_planetoid")
+    parser.add_argument("--model", choices=("light", "transformer"), default="light")
+    parser.add_argument("--device", default="cpu")
+    parser.add_argument("--transformer-epochs", type=int, default=30)
+    parser.add_argument("--transformer-batch", type=int, default=128)
     parser.add_argument("--query-dir", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--sizes", type=int, nargs="+", default=(16, 24, 32))
@@ -233,9 +247,13 @@ def main():
     args = parser.parse_args()
     if any(getattr(args, key) < 1 for key in ("train_queries", "validation_queries", "queries",
             "max_depth", "samples_per_depth", "trace_steps", "branch_steps", "selector_epochs",
-            "min_predictions", "workers")) or not all(
+            "min_predictions", "workers", "transformer_epochs", "transformer_batch")) or not all(
             isfinite(seconds) and seconds > 0 for seconds in (args.trace_seconds, args.branch_seconds)):
         parser.error("Counts and budgets must be positive")
+    if args.model == "transformer" and args.max_depth > 10:
+        parser.error("Transformer states are limited to depth 10")
+    if args.model == "transformer" and args.device.startswith("cuda"):
+        torch.empty(1, device=args.device)
     args.out.mkdir(parents=True, exist_ok=True)
     if any(args.out.iterdir()):
         parser.error("--out must be empty")
@@ -247,6 +265,12 @@ def main():
                                          splits={k: [query_id(i) for i in v] for k, v in sets.items()}))
     for split, items in sets.items():
         collect(items, split, index, args)
+    if args.model == "transformer":
+        from experiments.nell_ac3_transformer import train_transformer
+
+        train_transformer(sets, int(index.graph.labels.max()) + 1, args)
+        print(args.out / "summary.json", flush=True)
+        return
     labels = {k: [json.loads(line) for line in (args.out / f"{k}_labels.jsonl").open()] for k in sets}
     if any(not rows for rows in labels.values()):
         raise ValueError("A split contains no sampled states")

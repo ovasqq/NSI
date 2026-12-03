@@ -11,7 +11,8 @@ AC3_MIN_REMAINING = 4
 
 def dynamic_search(space, args, propagate, *, count_matches=False, first_match_seconds=None,
                    policy=None, observe=None, profile=False, rank_events=None, observe_parent=False,
-                   ac3_mode=None, predict_ac3=None, deferred_limit=64, candidate_rng=None):
+                   ac3_mode=None, predict_ac3=None, deferred_limit=64, candidate_rng=None,
+                   observe_mapping=False):
     started = perf_counter()
     deadline = None if args.seconds is None else started + args.seconds
     first_deadline = None if first_match_seconds is None else started + first_match_seconds
@@ -131,8 +132,12 @@ def dynamic_search(space, args, propagate, *, count_matches=False, first_match_s
             if viable:
                 finish = None
                 if observe is not None and len(child) >= 2:
-                    finish = (observe(child, depth + 1, steps, domains) if observe_parent
-                              else observe(child, depth + 1, steps))
+                    if observe_mapping:
+                        finish = observe(child, depth + 1, steps, domains, mapping)
+                    elif observe_parent:
+                        finish = observe(child, depth + 1, steps, domains)
+                    else:
+                        finish = observe(child, depth + 1, steps)
                 stopped = visit(child, depth + 1)
                 if finish is not None:
                     finish(steps, not stopped)
