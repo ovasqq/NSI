@@ -11,7 +11,7 @@ AC3_MIN_REMAINING = 4
 
 def dynamic_search(space, args, propagate, *, count_matches=False, first_match_seconds=None,
                    policy=None, observe=None, profile=False, rank_events=None, observe_parent=False,
-                   ac3_mode=None, predict_ac3=None, deferred_limit=64):
+                   ac3_mode=None, predict_ac3=None, deferred_limit=64, candidate_rng=None):
     started = perf_counter()
     deadline = None if args.seconds is None else started + args.seconds
     first_deadline = None if first_match_seconds is None else started + first_match_seconds
@@ -66,6 +66,8 @@ def dynamic_search(space, args, propagate, *, count_matches=False, first_match_s
             candidates.sort(key=priority)
         else:
             candidates.sort()
+        if candidate_rng is not None and len(candidates) > 1:
+            candidate_rng.shuffle(candidates)
         if profile:
             elapsed = perf_counter() - rank_start
             stats["rank_calls"] += 1
