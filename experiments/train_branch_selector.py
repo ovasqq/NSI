@@ -3,9 +3,9 @@
 import argparse
 from collections import Counter, defaultdict
 from dataclasses import dataclass
-from hashlib import sha256
+from hashlib import file_digest, sha256
 import json
-from math import isfinite
+from math import inf, isfinite
 from pathlib import Path
 from random import Random
 from statistics import median
@@ -23,13 +23,14 @@ from search.enumerate import SearchSpace
 from search.graph import Graph
 from search.nlf_index import NLFIndex
 from search.order import gql_order
-from search.selector_checks import CPUChecks, DeviceChecks, DeviceGraph
+from search.selector_checks import CPUChecks, DeviceChecks, DeviceGraph, check_local_arcs
 from search.selector_dfs import search
 
 
 BUCKETS = (16, 64, 256, 1024)
 GAIN_UNIT_SECONDS = .01
-MODES = ('dfs', 'always_full', 'transformer')
+GAIN_STEP_EDGES = (128, 512, 2048)
+MODES = ('dfs', 'arc_rule', 'always_full', 'transformer')
 
 
 @dataclass
@@ -138,7 +139,7 @@ def pack(probe):
 
 
 def replay(space, probe, args):
-    return search(space, seconds=args.replay_seconds, step_limit=args.replay_steps,
+    return search(space, seconds=inf if args.objective == 'steps' else args.replay_seconds, step_limit=args.replay_steps,
                   continuation=probe.continuation)
 
 
@@ -159,15 +160,15 @@ def describe_replay(reference, proof, overhead):
                 savings_lower_bound=proof and not complete)
 
 
-def solve(space, args, delay, policy=None, *, overhead=0., audit=False):
-    return search(space, seconds=max(0., args.seconds-overhead), step_limit=args.steps,
+def solve(space, args, delay, policy=None, *, overhead=0., audit=False, steps_only=False):
+    return search(space, seconds=inf if steps_only else max(0., args.seconds-overhead), step_limit=args.steps,
                   delay=delay, depths=tuple(args.depths), policy=policy, max_probes=args.max_calls,
                   keep_continuations=audit)
 
 
 def collect(case, space, query, checker, args, stream, rng):
     probes = []
-    solve(space, args, args.delay, probes.append, audit=True)
+    solve(space, args, args.delay, probes.append, audit=True, steps_only=args.objective == 'steps')
     probes = rng.sample(probes, min(len(probes), args.train_states))
     samples = []
     for probe in probes:
@@ -191,6 +192,13 @@ def collect(case, space, query, checker, args, stream, rng):
     return samples
 
 
+def step_gain_loss(scores, steps, bounds, mask, levels):
+    positive = steps[..., None] >= levels
+    known = mask[..., None] & (~bounds[..., None] | positive)
+    loss = F.binary_cross_entropy_with_logits(scores, positive.to(scores.dtype), reduction='none')
+    return (loss * known).sum() / known.sum().clamp_min(1)
+
+
 def train(model, epochs, args, out):
     embedding = model.image.weight if model.image is not None else None
     dense = torch.optim.AdamW([p for p in model.parameters() if p is not embedding], lr=args.lr)
@@ -198,6 +206,9 @@ def train(model, epochs, args, out):
     device = next(model.parameters()).device
     rng = Random(args.seed)
     bucket_edges = torch.tensor(BUCKETS, device=device)
+    step_levels = torch.tensor(GAIN_STEP_EDGES, device=device)
+    step_objective = args.objective == 'steps'
+    gain_field = 'saved_steps' if step_objective else 'saved_seconds'
     model.train()
     updates = 0
     for epoch, examples in enumerate(epochs, 1):
@@ -207,7 +218,7 @@ def train(model, epochs, args, out):
                 batch = rows[start:start+args.batch]
                 inputs = torch.as_tensor([r['inputs'] for r in batch], device=device)
                 mask = torch.tensor([[a is not None for a in r['actions']] for r in batch], device=device)
-                target = torch.tensor([[a['saved_seconds']/GAIN_UNIT_SECONDS if a else 0.
+                target = torch.tensor([[a[gain_field] if a else 0
                                         for a in r['actions']] for r in batch], device=device)
                 bounds = torch.tensor([[a is not None and a['savings_lower_bound'] for a in r['actions']]
                                        for r in batch], device=device)
@@ -217,9 +228,12 @@ def train(model, epochs, args, out):
                 if sparse is not None:
                     sparse.zero_grad(set_to_none=True)
                 scores, buckets, _, _ = model(query, inputs)
-                residual = target - scores
-                residual = torch.where(bounds, residual.clamp_min(0), residual)
-                gain_loss = F.smooth_l1_loss(residual[mask], torch.zeros_like(residual[mask]))
+                if step_objective:
+                    gain_loss = step_gain_loss(scores, target, bounds, mask, step_levels)
+                else:
+                    residual = target / GAIN_UNIT_SECONDS - scores
+                    residual = torch.where(bounds, residual.clamp_min(0), residual)
+                    gain_loss = F.smooth_l1_loss(residual[mask], torch.zeros_like(residual[mask]))
                 target_bucket = torch.bucketize(actual, bucket_edges, right=True)
                 all_buckets = torch.arange(buckets.size(-1), device=device)
                 allowed = torch.where(finished[:, None], all_buckets == target_bucket[:, None],
@@ -237,6 +251,7 @@ def train(model, epochs, args, out):
         updates += len(losses)
         print(f'epoch {epoch}: loss={sum(losses)/len(losses):.5f} batches={len(losses)} updates={updates}', flush=True)
         state = dict(model=model.state_dict(), epoch=epoch, graph='dblp_proxy15', graph_sha256=DIGEST,
+                     objective=args.objective, gain_step_edges=GAIN_STEP_EDGES if step_objective else None,
                      image_embeddings=model.image is not None)
         temporary = out/'selector.pt.tmp'
         torch.save(state, temporary)
@@ -245,13 +260,18 @@ def train(model, epochs, args, out):
         raise ValueError('No training states reached the trigger. Try smaller --delay or shallower --depths.')
 
 
-def decide(model, query, probe, threshold):
+def decide(model, query, probe, threshold, objective):
     tick = perf_counter()
     inputs = torch.tensor([pack(probe)], device=query.bank.device)
     packed_seconds = perf_counter() - tick
     tick = perf_counter()
     scores, bucket, indices, valid = model(query, inputs)
-    scores = scores[0] * GAIN_UNIT_SECONDS
+    if objective == 'steps':
+        probabilities = scores[0].sigmoid().cummin(-1).values
+        levels = scores.new_tensor((0, *GAIN_STEP_EDGES))
+        scores = probabilities @ levels.diff()
+    else:
+        scores = scores[0] * GAIN_UNIT_SECONDS
     available = F.pad(valid[0], (1, 0), value=True)
     scores = scores.masked_fill(~available, -torch.inf)
     value, action = scores.max(0)
@@ -265,7 +285,7 @@ def decide(model, query, probe, threshold):
     picked = 'SKIP' if selected == -1 else 'FULL' if selected == 0 else proposals[selected-1]
     return picked, dict(input_seconds=packed_seconds, forward_and_read_seconds=perf_counter()-tick,
                         predicted_steps_bucket=best_bucket, fragment_options=proposals,
-                        predicted_seconds=[x if isfinite(x) else None for x in values])
+                        **{f'predicted_{objective}': [x if isfinite(x) else None for x in values]})
 
 
 @torch.inference_mode()
@@ -273,15 +293,24 @@ def evaluate(case, space, query, checker, model, args, mode, threshold, setup, m
     events = []
     totals = Counter()
     audit = calls_out is not None
+    steps_only = audit and args.objective == 'steps'
+    threshold_info = {f'threshold_{args.objective}': threshold}
 
     def policy(probe):
         tick = perf_counter()
         if mode == 'transformer':
-            action, diagnostics = decide(model, query, probe, threshold)
+            action, diagnostics = decide(model, query, probe, threshold, args.objective)
+            selector_seconds = perf_counter() - tick
+            verdict, reason, cost = ('skip', None, 0.) if action == 'SKIP' else measure_check(checker, probe, action)
+        elif mode == 'arc_rule':
+            verdict, reason = check_local_arcs(space, probe)
+            cost = perf_counter() - tick
+            action = 'SKIP' if verdict == 'skip' else 'ARC_RULE'
+            selector_seconds, diagnostics = 0., {}
         else:
             action, diagnostics = 'FULL', {}
-        selector_seconds = perf_counter() - tick if mode == 'transformer' else 0.
-        verdict, reason, cost = ('skip', None, 0.) if action == 'SKIP' else measure_check(checker, probe, action)
+            selector_seconds = 0.
+            verdict, reason, cost = measure_check(checker, probe, action)
         totals.update({'selector_seconds': selector_seconds, 'check_seconds': cost,
                        'checks': action != 'SKIP', 'cuts': verdict == 'unsat', 'skips': action == 'SKIP'})
         if audit:
@@ -289,11 +318,12 @@ def evaluate(case, space, query, checker, model, args, mode, threshold, setup, m
                                       selector_seconds=selector_seconds, check_seconds=cost, **diagnostics)))
         return verdict == 'unsat'
 
-    overhead = setup + (model_setup if mode != 'dfs' else 0.)
-    result = solve(space, args, args.delay, None if mode == 'dfs' else policy, overhead=overhead, audit=audit)
+    overhead = setup + (model_setup if mode in ('always_full', 'transformer') else 0.)
+    result = solve(space, args, args.delay, None if mode == 'dfs' else policy, overhead=overhead,
+                   audit=audit, steps_only=steps_only)
     result['search_seconds'] = result['seconds']
     result['seconds'] += overhead
-    result['in_budget'] = result['seconds'] <= args.seconds
+    result['in_budget'] = result['steps'] <= args.steps if steps_only else result['seconds'] <= args.seconds
     if result['embedding'] is not None:
         verify_embedding(space, result['embedding'])
     for number, (probe, event) in enumerate(events, 1):
@@ -301,14 +331,14 @@ def evaluate(case, space, query, checker, model, args, mode, threshold, setup, m
         overhead = event['selector_seconds'] + event['check_seconds']
         counterfactual = describe_replay(reference, event['outcome'] == 'unsat', overhead)
         widths = [len(d) for d in probe.domains.values()]
-        json_line(calls_out, dict(query=case.key, mode=mode, threshold_seconds=threshold, call=number,
+        json_line(calls_out, dict(query=case.key, mode=mode, call=number,
                                   depth=probe.depth, live_depth=probe.depth+len(probe.continuation)-1,
                                   dfs_step=probe.step, branch_steps=probe.branch_steps,
                                   branch_returns=probe.branch_returns, prefix=probe.mapping,
                                   residual_vertices=len(widths), domain_min=min(widths), domain_max=max(widths),
                                   domain_median=median(widths), domain_sum=sum(widths),
-                                  **event, **counterfactual))
-    return dict(query=case.key, mode=mode, threshold_seconds=threshold, **result, **totals)
+                                  **threshold_info, **event, **counterfactual))
+    return dict(query=case.key, mode=mode, **threshold_info, **result, **totals)
 
 
 def verify_embedding(space, embedding):
@@ -352,18 +382,18 @@ def compare(rows):
     return report
 
 
-def summarize_calls(path):
+def summarize_calls(path, threshold_field):
     groups = defaultdict(list)
     with path.open() as stream:
         for line in stream:
             row = json.loads(line)
             kind = row['action'] if isinstance(row['action'], str) else 'FRAGMENT'
-            groups[row['mode'], row['threshold_seconds'], row['depth'], kind].append(row)
+            groups[row['mode'], row[threshold_field], row['depth'], kind].append(row)
     rows = []
     for (mode, threshold, depth, kind), calls in sorted(groups.items()):
         proofs = [r for r in calls if r['proof'] is not None]
         exact = [r for r in proofs if not r['savings_lower_bound']]
-        rows.append(dict(mode=mode, threshold_seconds=threshold, depth=depth, action=kind,
+        rows.append(dict(mode=mode, depth=depth, action=kind, **{threshold_field: threshold},
                          calls=len(calls), proofs=len(proofs),
                          skips=sum(r['outcome'] == 'skip' for r in calls), unknown=sum(r['outcome'] == 'unknown' for r in calls),
                          exact_proofs=len(exact), censored_proofs=len(proofs)-len(exact),
@@ -376,14 +406,37 @@ def summarize_calls(path):
 
 
 def protocol_order(args):
-    controls = [(mode, 0.) for mode in ('dfs', 'always_full')]
+    controls = [(mode, 0.) for mode in MODES if mode != 'transformer']
     return [*controls, *(('transformer', threshold) for threshold in args.thresholds)]
+
+
+def initialize_shared_weights(model, state):
+    if state.get('graph_sha256') != DIGEST or state.get('graph') != 'dblp_proxy15':
+        raise ValueError('Initialization checkpoint belongs to a different graph')
+    if state.get('objective', 'seconds') != 'seconds':
+        raise ValueError('Initialization expects a selector trained in seconds')
+    if state.get('image_embeddings') != (model.image is not None):
+        raise ValueError('Initialization checkpoint has a different image embedding configuration')
+    prefixes = ('image.', 'image_projection.', 'features.', 'labels.', 'blocks.', 'final_norm.', 'fragment.0.')
+    target = model.state_dict()
+    source = state['model']
+    shared = {name: tensor for name, tensor in source.items() if name.startswith(prefixes)}
+    expected = {name for name in target if name.startswith(prefixes)}
+    if set(shared) != expected or any(tensor.shape != target[name].shape for name, tensor in shared.items()):
+        raise ValueError('Initialization checkpoint architecture does not match the shared model layers')
+    target.update(shared)
+    model.load_state_dict(target)
+    return sorted(shared)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--query-dir', required=True, type=Path)
     parser.add_argument('--out', required=True, type=Path)
+    stage = parser.add_mutually_exclusive_group()
+    stage.add_argument('--skip-test', action='store_true', help='Train and calibrate, then leave the wall-clock test for later')
+    stage.add_argument('--evaluate-checkpoint', type=Path, help='Run the wall-clock test using a saved selector.pt and its calibration')
+    parser.add_argument('--initialize-from', type=Path, help='Initialize shared layers from a DBLP selector trained in seconds')
     parser.add_argument('--device', default='cpu', help='CPU or CUDA model device')
     parser.add_argument('--checks', choices=('auto', 'cpu', 'prefix'), default='auto',
                         help='auto uses CPU reference on CPU and device-prefix checks on CUDA')
@@ -398,7 +451,8 @@ def main():
     parser.add_argument('--depths', type=int, nargs=2, default=[10, 24])
     parser.add_argument('--seconds', type=float, default=1.)
     parser.add_argument('--replay-seconds', type=float, default=.15)
-    parser.add_argument('--thresholds', type=float, nargs='+', default=[0., .001, .005, .01])
+    parser.add_argument('--objective', choices=('seconds', 'steps'), default='seconds')
+    parser.add_argument('--thresholds', type=float, nargs='+', help='Minimum predicted savings in objective units')
     parser.add_argument('--lr', type=float, default=.001)
     parser.add_argument('--no-image-embeddings', action='store_true')
     for name, count in dict(train_queries=60, validation_queries=20, test_queries=40, offset=0, delay=128,
@@ -406,6 +460,12 @@ def main():
                             batch=16, fragment_budget=4096, arc_rounds=16, test_repeats=3, seed=19).items():
         parser.add_argument('--'+name.replace('_', '-'), type=int, default=count)
     args = parser.parse_args()
+    step_objective = args.objective == 'steps'
+    if args.initialize_from and (not step_objective or args.evaluate_checkpoint):
+        parser.error('--initialize-from requires a new --objective steps training run')
+    threshold_field = f'threshold_{args.objective}'
+    if args.thresholds is None:
+        args.thresholds = [64, 128, 256, 512, 2048] if step_objective else [0., .001, .005, .01]
     for split in ('train', 'validation', 'test'):
         field = split+'_sizes'
         if getattr(args, field) is None:
@@ -422,6 +482,7 @@ def main():
             or min(args.offset, args.validation_offset, args.test_offset) < 0
             or any(min(group) < 3 or len(set(group)) != len(group) for group in sizes)
             or (args.train_example_limit is not None and args.train_example_limit < 1)
+            or (step_objective and args.replay_steps < GAIN_STEP_EDGES[-1])
             or not 1 <= args.depths[0] <= args.depths[1]
             or len(set(args.thresholds)) != len(args.thresholds) or any(not isfinite(x) or x < 0 for x in args.thresholds)):
         parser.error('Invalid split, depth, budget, or threshold')
@@ -429,7 +490,7 @@ def main():
     if device.type not in ('cpu', 'cuda') or (device.type == 'cuda' and not torch.cuda.is_available()):
         parser.error('Use an available CPU or CUDA device')
     seen = set()
-    cases, query_digests = read_cases(args, include_train=not args.fresh_train_queries, seen=seen)
+    cases, query_digests = read_cases(args, include_train=not (args.fresh_train_queries or args.evaluate_checkpoint), seen=seen)
     args.out.mkdir(parents=True, exist_ok=True)
     if any(args.out.iterdir()):
         parser.error('Use an empty output directory')
@@ -440,7 +501,26 @@ def main():
     index = NLFIndex(graph)
     use_prefix = args.checks == 'prefix' or (args.checks == 'auto' and device.type == 'cuda')
     device_graph = DeviceGraph(graph, device) if use_prefix else None
-    model = BranchSelector(graph.degree, graph.num_labels, image_embeddings=not args.no_image_embeddings).to(device)
+    model = BranchSelector(graph.degree, graph.num_labels, image_embeddings=not args.no_image_embeddings,
+                           gain_buckets=len(GAIN_STEP_EDGES) if step_objective else 1)
+    initialization = None
+    if args.initialize_from:
+        source_manifest = args.initialize_from.with_name('manifest.json')
+        if source_manifest.is_file():
+            previous = json.loads(source_manifest.read_text())
+            test_files = {f'size{size}_{density}.json' for size in args.test_sizes for density in ('dense', 'sparse')}
+            if (previous['splits']['test'] != [case.key for case in cases['test']]
+                    or any(previous['query_sha256'].get(name) != query_digests[name] for name in test_files)):
+                parser.error('Initialization checkpoint used a different held-out test split')
+        with args.initialize_from.open('rb') as checkpoint:
+            digest = file_digest(checkpoint, 'sha256').hexdigest()
+            checkpoint.seek(0)
+            state = torch.load(checkpoint, map_location='cpu', weights_only=True)
+        initialization = dict(path=str(args.initialize_from.resolve()), sha256=digest, epoch=state['epoch'],
+                              parameters=initialize_shared_weights(model, state))
+        del state
+        print(f"Initialized shared layers from {initialization['path']} at epoch {initialization['epoch']}", flush=True)
+    model = model.to(device)
     protocol = dict(params=vars(args), graph='dblp_proxy15', graph_sha256=DIGEST, vertices=graph.n,
                     edges=graph.m, query_sha256=query_digests, torch=torch.__version__,
                     device_name=torch.cuda.get_device_name(device) if device.type == 'cuda' else 'CPU',
@@ -448,7 +528,8 @@ def main():
                     architecture=dict(layers=4, width=128, heads=4, image_width=64,
                                       parameters=sum(p.numel() for p in model.parameters()),
                                       image_embedding_parameters=model.image.weight.numel() if model.image is not None else 0),
-                    bucket_edges=BUCKETS,
+                    bucket_edges=BUCKETS, gain_step_edges=GAIN_STEP_EDGES if step_objective else None, modes=MODES,
+                    initialization=initialization,
                     splits={split: [c.key for c in group] for split, group in cases.items()})
     manifest = args.out/'manifest.json'
     manifest.write_text(json.dumps(protocol, default=str, indent=2)+'\n')
@@ -495,28 +576,53 @@ def main():
                                      used_states=used, labeling_seconds=labeling_seconds,
                                      training_seconds=perf_counter()-training_started))
 
-    with ((args.out/'train_labels.jsonl').open('w', buffering=1) as stream,
-          (args.out/'training_progress.jsonl').open('w', buffering=1) as progress):
-        train(model, training_sets(stream, progress), args, args.out)
+    if args.evaluate_checkpoint is None:
+        with ((args.out/'train_labels.jsonl').open('w', buffering=1) as stream,
+              (args.out/'training_progress.jsonl').open('w', buffering=1) as progress):
+            train(model, training_sets(stream, progress), args, args.out)
+        model.eval()
+        validation = []
+        with ((args.out/'validation_queries.jsonl').open('w', buffering=1) as queries_out,
+              (args.out/'validation_calls.jsonl').open('w', buffering=1) as calls_out):
+            for case in cases['validation']:
+                space, query, checker, setup, model_setup = prepare(case, index, args, device, device_graph, graph.num_labels)
+                modes = protocol_order(args)
+                for mode, threshold in rng.sample(modes, len(modes)):
+                    row = evaluate(case, space, query, checker, model, args, mode, threshold, setup, model_setup, calls_out)
+                    validation.append(row)
+                    json_line(queries_out, row)
+        tuning = {t: summarize([r for r in validation if r['mode'] == 'transformer' and r[threshold_field] == t])
+                  for t in args.thresholds}
+        def validation_key(t):
+            row = tuning[t]
+            solved = row['sat_in_budget'] + row['unsat_in_budget']
+            if step_objective:
+                return -solved, row['steps'], row['checks'], -t
+            return -solved, row['seconds'], t
+
+        threshold = min(tuning, key=validation_key)
+        depth_report = summarize_calls(args.out/'validation_calls.jsonl', threshold_field)
+        (args.out/'validation_by_depth.json').write_text(json.dumps(depth_report, indent=2)+'\n')
+        (args.out/'validation_summary.json').write_text(json.dumps(dict(objective=args.objective, selected_threshold=threshold, tuning=tuning,
+            selected=compare([r for r in validation if r['mode'] != 'transformer' or r[threshold_field] == threshold])),
+            indent=2)+'\n')
+        if args.skip_test:
+            return
+    else:
+        source = args.evaluate_checkpoint.parent
+        previous = json.loads((source/'manifest.json').read_text())
+        calibration = json.loads((source/'validation_summary.json').read_text())
+        state = torch.load(args.evaluate_checkpoint, map_location='cpu', weights_only=True)
+        if (state['graph_sha256'] != DIGEST or state.get('objective', 'seconds') != args.objective
+                or state['image_embeddings'] != (model.image is not None)
+                or calibration.get('objective', 'seconds') != args.objective
+                or previous['splits']['test'] != protocol['splits']['test']
+                or any(previous['query_sha256'].get(name) != digest for name, digest in query_digests.items()
+                       if name.split('_', 1)[0] in {f'size{size}' for size in args.test_sizes})):
+            parser.error('Checkpoint, calibration or test set does not match the requested protocol')
+        model.load_state_dict(state['model'])
+        threshold = calibration['selected_threshold']
     model.eval()
-    validation = []
-    with ((args.out/'validation_queries.jsonl').open('w', buffering=1) as queries_out,
-          (args.out/'validation_calls.jsonl').open('w', buffering=1) as calls_out):
-        for case in cases['validation']:
-            space, query, checker, setup, model_setup = prepare(case, index, args, device, device_graph, graph.num_labels)
-            modes = protocol_order(args)
-            for mode, threshold in rng.sample(modes, len(modes)):
-                row = evaluate(case, space, query, checker, model, args, mode, threshold, setup, model_setup, calls_out)
-                validation.append(row)
-                json_line(queries_out, row)
-    tuning = {t: summarize([r for r in validation if r['mode'] == 'transformer' and r['threshold_seconds'] == t])
-              for t in args.thresholds}
-    threshold = min(tuning, key=lambda t: (-(tuning[t]['sat_in_budget']+tuning[t]['unsat_in_budget']),
-                                           tuning[t]['seconds'], t))
-    (args.out/'validation_by_depth.json').write_text(json.dumps(summarize_calls(args.out/'validation_calls.jsonl'), indent=2)+'\n')
-    (args.out/'validation_summary.json').write_text(json.dumps(dict(selected_threshold=threshold, tuning=tuning,
-        selected=compare([r for r in validation if r['mode'] != 'transformer' or r['threshold_seconds'] == threshold])),
-        indent=2)+'\n')
     results = []
     test_rng = Random(args.seed)
     with (args.out/'test_queries.jsonl').open('w', buffering=1) as stream:
@@ -530,7 +636,7 @@ def main():
                     row['size'] = case.query.n
                     results.append(row)
                     json_line(stream, row)
-    report = dict(threshold_seconds=threshold, test=compare(results),
+    report = dict(objective=args.objective, **{threshold_field: threshold}, test=compare(results),
                   by_size={size: compare([r for r in results if r['size'] == size]) for size in args.test_sizes},
                   by_repeat=[compare([r for r in results if r['repeat'] == i]) for i in range(args.test_repeats)])
     (args.out/'test_summary.json').write_text(json.dumps(report, indent=2)+'\n')

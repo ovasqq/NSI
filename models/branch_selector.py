@@ -70,7 +70,8 @@ class AttentionBlock(nn.Module):
 
 
 class BranchSelector(nn.Module):
-    def __init__(self, degrees, labels, width=128, layers=4, heads=4, image_width=64, image_embeddings=True):
+    def __init__(self, degrees, labels, width=128, layers=4, heads=4, image_width=64, image_embeddings=True,
+                 gain_buckets=1):
         super().__init__()
         self.register_buffer('degrees', F.pad(torch.as_tensor(degrees, dtype=torch.float32).log1p(), (1, 0)),
                              persistent=False)
@@ -80,9 +81,9 @@ class BranchSelector(nn.Module):
         self.labels = nn.Embedding(labels+1, width)
         self.blocks = nn.ModuleList(AttentionBlock(width, heads) for _ in range(layers))
         self.final_norm = nn.LayerNorm(width)
-        self.full = nn.Linear(width, 1)
+        self.full = nn.Linear(width, gain_buckets)
         self.steps = nn.Linear(width, 5)
-        self.fragment = nn.Sequential(nn.Linear(3*width+3, width), nn.GELU(), nn.Linear(width, 1))
+        self.fragment = nn.Sequential(nn.Linear(3*width+3, width), nn.GELU(), nn.Linear(width, gain_buckets))
 
     def forward(self, query, packed):
         """packed has [mapped image+1 or 0 for each vertex, branch steps, branch returns]."""
@@ -116,6 +117,6 @@ class BranchSelector(nn.Module):
         shared = state[:, None].expand_as(pooled)
         boundary = (query.boundary[indices] @ assigned.unsqueeze(-1)).squeeze(-1).log1p()
         features = torch.stack((width/6, query.internal[indices]/15, boundary), -1)
-        fragments = self.fragment(torch.cat((pooled, shared, pooled*shared, features), -1)).squeeze(-1)
-        scores = torch.cat((self.full(state), fragments), -1)
+        fragments = self.fragment(torch.cat((pooled, shared, pooled*shared, features), -1))
+        scores = torch.cat((self.full(state)[:, None], fragments), dim=1).squeeze(-1)
         return scores, self.steps(state), indices, valid

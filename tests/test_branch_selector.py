@@ -5,14 +5,16 @@ import numpy as np
 import pytest
 import torch
 
-from experiments.train_branch_selector import describe_replay, fresh_cases, query_keys, read_cases
+from data.dblp import DIGEST
+from experiments.train_branch_selector import (describe_replay, fresh_cases, initialize_shared_weights,
+                                               query_keys, read_cases, step_gain_loss)
 from models.branch_selector import BranchSelector, candidate_indices, prepare_query
 from queries.random_walk import Query
 from queries.storage import save_query_set
 from search.dynamic_dfs import dynamic_search
 from search.enumerate import SearchSpace
 from search.graph import Graph
-from search.selector_checks import CPUChecks, DeviceChecks, DeviceGraph, has_cover
+from search.selector_checks import CPUChecks, DeviceChecks, DeviceGraph, check_local_arcs, has_cover
 from search.selector_dfs import search
 
 
@@ -45,6 +47,17 @@ def test_resume_cursor_and_cut_the_active_ancestor():
     assert describe_replay(replay, False, .01)['saved_seconds'] == -.01
 
 
+def test_local_arc_rule_checks_shrunk_support_without_mutating_domains():
+    space = example([(0, 1), (1, 2), (2, 3), (3, 0)])
+    domains = {0: frozenset({0}), 1: frozenset({2}), 2: frozenset({1, 3})}
+    probe = SimpleNamespace(domains=domains, parent_domains=domains | {1: frozenset({1, 2})})
+    before = domains.copy()
+    assert check_local_arcs(space, probe) == ('unsat', 'arc')
+    assert domains == before
+    probe.parent_domains = domains
+    assert check_local_arcs(space, probe) == ('skip', None)
+
+
 def test_selector_matches_candidate_bank_and_has_sparse_image_gradient():
     space = example([(0, 1), (1, 2), (2, 0)])
     query = prepare_query(space.q, 'cpu', 1)
@@ -58,6 +71,29 @@ def test_selector_matches_candidate_bank_and_has_sparse_image_gradient():
     (scores[:, 0].sum() + buckets.sum()).backward()
     assert model.image.weight.grad.is_sparse
     assert model.image.weight.grad.coalesce().indices().tolist() == [[2]]
+
+
+def test_step_gain_supervision_masks_censored_and_unavailable_actions():
+    logits = torch.zeros(1, 3, 3, requires_grad=True)
+    steps = torch.tensor([[512, 0, 0]])
+    lower_bounds = torch.tensor([[True, False, False]])
+    available = torch.tensor([[True, True, False]])
+    step_gain_loss(logits, steps, lower_bounds, available, torch.tensor([128, 512, 2048])).backward()
+    assert logits.grad.sign().tolist() == [[[-1, -1, 0], [1, 1, 1], [0, 0, 0]]]
+
+
+def test_initialize_from_legacy_seconds_transfers_shared_layers_only():
+    source = BranchSelector([2, 2, 2], 1, width=16, layers=1)
+    model = BranchSelector([2, 2, 2], 1, width=16, layers=1, gain_buckets=3)
+    before = {k: v.clone() for k, v in model.state_dict().items()}
+    state = dict(model=source.state_dict(), graph='dblp_proxy15', graph_sha256=DIGEST, image_embeddings=True)
+    transferred = set(initialize_shared_weights(model, state))
+    assert {'image.weight', 'blocks.0.qkv.weight', 'fragment.0.weight'} <= transferred
+    assert set(before) - transferred == {'full.weight', 'full.bias', 'fragment.2.weight', 'fragment.2.bias',
+                                        'steps.weight', 'steps.bias'}
+    for name, actual in model.state_dict().items():
+        reference = state['model'][name] if name in transferred else before[name]
+        assert torch.equal(actual, reference)
 
 
 def test_held_out_queries_do_not_depend_on_training_sizes(tmp_path):

@@ -1,5 +1,6 @@
 """Proof-only CPU reference and GPU checks from a partial mapping."""
 
+from itertools import islice
 from math import prod
 from time import perf_counter
 from types import SimpleNamespace
@@ -10,6 +11,25 @@ import torch
 from search.batched_arcs import sparse_adjacency
 from search.joint_checks import run_check
 from search.pruning import ResidualPruner, check_fragment
+
+
+def check_local_arcs(space, probe):
+    """Four revisions prompted by domains reduced since the parent frame."""
+    domains = probe.domains
+    shrunk = {u for u in domains if len(domains[u]) < len(probe.parent_domains[u])}
+    if not shrunk:
+        return 'skip', None
+    order = sorted(domains, key=lambda u: (len(domains[u]), u))
+    arcs = ((u, v) for u in order for v in sorted(space.q.adj_set[u] & shrunk))
+    updated = domains.copy()
+    ran = False
+    for u, v in islice(arcs, 4):
+        ran = True
+        support = updated[v]
+        updated[u] = frozenset(image for image in updated[u] if not space.g.adj_set[image].isdisjoint(support))
+        if not updated[u]:
+            return 'unsat', 'arc'
+    return ('open' if ran else 'skip'), None
 
 
 class CPUChecks:

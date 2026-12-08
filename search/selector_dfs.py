@@ -29,6 +29,7 @@ class Probe:
     mapping: tuple[int, ...]
     domains: Domains
     continuation: tuple[Frame, ...]
+    parent_domains: Domains
 
 
 def search(space, *, seconds, step_limit, delay=128, depths=(10, 24), policy=None, continuation=None,
@@ -97,7 +98,8 @@ def search(space, *, seconds, step_limit, delay=128, depths=(10, 24), policy=Non
                     prefix[u] = image
                 probe = Probe(depth, steps, steps - ancestor.entry_step, returns - ancestor.entry_returns,
                               tuple(prefix), ancestor.domains,
-                              tuple(replace(item) for item in stack[depth:]) if keep_continuations else ())
+                              tuple(replace(item) for item in stack[depth:]) if keep_continuations else (),
+                              stack[depth-1].domains if depth else ancestor.domains)
                 if policy(probe):
                     truncate(depth)
                 continue
