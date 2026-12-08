@@ -2,8 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-if [[ $# != 1 || ! "$1" =~ ^[1-9][0-9]*$ ]]; then
-    printf 'Usage: GPU=4 bash %s PREVIOUS_LAUNCHER_PID\n' "$0" >&2
+if [[ $# != 1 || ( "$1" != --now && ! "$1" =~ ^[1-9][0-9]*$ ) ]]; then
+    printf 'Usage: GPU=4 bash %s PREVIOUS_LAUNCHER_PID|--now\n' "$0" >&2
     exit 2
 fi
 previous_pid=$1
@@ -26,11 +26,13 @@ process_stat() {
     printf '%s\n' "${fields[19]}"
 }
 
-if [[ ! -O /proc/$previous_pid ]] || ! started=$(process_stat); then
-    printf 'PID %s must be a live process owned by this user.\n' "$previous_pid" >&2
-    exit 2
+if [[ "$previous_pid" != --now ]]; then
+    if [[ ! -O /proc/$previous_pid ]] || ! started=$(process_stat); then
+        printf 'PID %s must be a live process owned by this user.\n' "$previous_pid" >&2
+        exit 2
+    fi
+    ps -o pid,ppid,etime,args -p "$previous_pid"
 fi
-ps -o pid,ppid,etime,args -p "$previous_pid"
 uuid=$(nvidia-smi -i "$gpu" --query-gpu=uuid --format=csv,noheader)
 export CUDA_VISIBLE_DEVICES="$uuid"
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
@@ -38,12 +40,15 @@ export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 mkdir -p "$root"
 run=$(mktemp -d "$root/dblp_selector_pair_XXXXXXXX")
 (
-    printf 'Run %s\nWaiting for PID %s on GPU %s (%s)\n' "$run" "$previous_pid" "$gpu" "$uuid"
-    while [[ $(process_stat) == "$started" ]]; do
-        sleep "$poll"
-    done
-
-    printf 'Previous launcher exited. Checking free memory and compute processes.\n'
+    printf 'Run %s\n' "$run"
+    if [[ "$previous_pid" != --now ]]; then
+        printf 'Waiting for PID %s on GPU %s (%s)\n' "$previous_pid" "$gpu" "$uuid"
+        while [[ $(process_stat) == "$started" ]]; do
+            sleep "$poll"
+        done
+        printf 'Previous launcher exited.\n'
+    fi
+    printf 'Checking free memory and compute processes on GPU %s (%s).\n' "$gpu" "$uuid"
     while :; do
         active=$(nvidia-smi -i "$uuid" --query-compute-apps=pid --format=csv,noheader,nounits)
         free=$(nvidia-smi -i "$uuid" --query-gpu=memory.free --format=csv,noheader,nounits)
