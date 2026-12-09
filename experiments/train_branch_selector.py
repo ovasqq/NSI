@@ -298,7 +298,8 @@ def decide(model, query, probe, threshold, objective):
 
 
 @torch.inference_mode()
-def evaluate(case, space, query, checker, model, args, mode, threshold, setup, model_setup, calls_out):
+def evaluate(case, space, query, checker, model, args, mode, threshold, setup, model_setup, calls_out,
+             *, alternatives=False):
     events = []
     totals = Counter()
     audit = calls_out is not None
@@ -340,13 +341,26 @@ def evaluate(case, space, query, checker, model, args, mode, threshold, setup, m
         overhead = event['selector_seconds'] + event['check_seconds']
         counterfactual = describe_replay(reference, event['outcome'] == 'unsat', overhead)
         widths = [len(d) for d in probe.domains.values()]
+        diagnostics = {}
+        if alternatives and mode == 'transformer':
+            actions = ['FULL', *(fragment for fragment in event['fragment_options']
+                                 if fragment and all(probe.mapping[u] < 0 for u in fragment))]
+            measured = []
+            for action in actions:
+                if action == event['action']:
+                    verdict, reason, cost = event['outcome'], event['proof'], event['check_seconds']
+                else:
+                    verdict, reason, cost = measure_check(checker, probe, action)
+                measured.append(dict(action=action, outcome=verdict, proof=reason, check_seconds=cost,
+                                     **describe_replay(reference, verdict == 'unsat', event['selector_seconds']+cost)))
+            diagnostics['alternatives'] = measured
         json_line(calls_out, dict(query=case.key, mode=mode, call=number,
                                   depth=probe.depth, live_depth=probe.depth+len(probe.continuation)-1,
                                   dfs_step=probe.step, branch_steps=probe.branch_steps,
                                   branch_returns=probe.branch_returns, prefix=probe.mapping,
                                   residual_vertices=len(widths), domain_min=min(widths), domain_max=max(widths),
                                   domain_median=median(widths), domain_sum=sum(widths),
-                                  **threshold_info, **event, **counterfactual))
+                                  **threshold_info, **event, **counterfactual, **diagnostics))
     return dict(query=case.key, mode=mode, **threshold_info, **result, **totals)
 
 
