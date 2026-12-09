@@ -199,6 +199,34 @@ def step_gain_loss(scores, steps, bounds, mask, levels):
     return (loss * known).sum() / known.sum().clamp_min(1)
 
 
+def label_tensors(rows, objective, device):
+    gain_field = 'saved_steps' if objective == 'steps' else 'saved_seconds'
+    actions = [r['actions'] for r in rows]
+    return (torch.as_tensor([r['inputs'] for r in rows], device=device),
+            torch.tensor([[a is not None for a in row] for row in actions], device=device),
+            torch.tensor([[a[gain_field] if a else 0 for a in row] for row in actions], device=device),
+            torch.tensor([[a is not None and a['savings_lower_bound'] for a in row] for row in actions], device=device),
+            torch.tensor([r['baseline_steps'] for r in rows], device=device),
+            torch.tensor([r['baseline_outcome'] in ('sat', 'unsat') for r in rows], device=device))
+
+
+def selector_losses(model, query, batch, objective, bucket_edges, step_levels):
+    inputs, mask, target, bounds, actual, finished = batch
+    scores, buckets, _, _ = model(query, inputs)
+    if objective == 'steps':
+        gain_loss = step_gain_loss(scores, target, bounds, mask, step_levels)
+    else:
+        residual = target / GAIN_UNIT_SECONDS - scores
+        residual = torch.where(bounds, residual.clamp_min(0), residual)
+        gain_loss = F.smooth_l1_loss(residual[mask], torch.zeros_like(residual[mask]))
+    target_bucket = torch.bucketize(actual, bucket_edges, right=True)
+    all_buckets = torch.arange(buckets.size(-1), device=buckets.device)
+    allowed = torch.where(finished[:, None], all_buckets == target_bucket[:, None],
+                          all_buckets >= target_bucket[:, None])
+    bucket_loss = -buckets.log_softmax(-1).masked_fill(~allowed, -torch.inf).logsumexp(-1).mean()
+    return gain_loss, bucket_loss
+
+
 def train(model, epochs, args, out):
     embedding = model.image.weight if model.image is not None else None
     dense = torch.optim.AdamW([p for p in model.parameters() if p is not embedding], lr=args.lr)
@@ -208,7 +236,6 @@ def train(model, epochs, args, out):
     bucket_edges = torch.tensor(BUCKETS, device=device)
     step_levels = torch.tensor(GAIN_STEP_EDGES, device=device)
     step_objective = args.objective == 'steps'
-    gain_field = 'saved_steps' if step_objective else 'saved_seconds'
     model.train()
     updates = 0
     for epoch, examples in enumerate(epochs, 1):
@@ -216,29 +243,11 @@ def train(model, epochs, args, out):
         for query, rows in rng.sample(examples, len(examples)):
             for start in range(0, len(rows), args.batch):
                 batch = rows[start:start+args.batch]
-                inputs = torch.as_tensor([r['inputs'] for r in batch], device=device)
-                mask = torch.tensor([[a is not None for a in r['actions']] for r in batch], device=device)
-                target = torch.tensor([[a[gain_field] if a else 0
-                                        for a in r['actions']] for r in batch], device=device)
-                bounds = torch.tensor([[a is not None and a['savings_lower_bound'] for a in r['actions']]
-                                       for r in batch], device=device)
-                actual = torch.tensor([r['baseline_steps'] for r in batch], device=device)
-                finished = torch.tensor([r['baseline_outcome'] in ('sat', 'unsat') for r in batch], device=device)
                 dense.zero_grad(set_to_none=True)
                 if sparse is not None:
                     sparse.zero_grad(set_to_none=True)
-                scores, buckets, _, _ = model(query, inputs)
-                if step_objective:
-                    gain_loss = step_gain_loss(scores, target, bounds, mask, step_levels)
-                else:
-                    residual = target / GAIN_UNIT_SECONDS - scores
-                    residual = torch.where(bounds, residual.clamp_min(0), residual)
-                    gain_loss = F.smooth_l1_loss(residual[mask], torch.zeros_like(residual[mask]))
-                target_bucket = torch.bucketize(actual, bucket_edges, right=True)
-                all_buckets = torch.arange(buckets.size(-1), device=device)
-                allowed = torch.where(finished[:, None], all_buckets == target_bucket[:, None],
-                                      all_buckets >= target_bucket[:, None])
-                bucket_loss = -buckets.log_softmax(-1).masked_fill(~allowed, -torch.inf).logsumexp(-1).mean()
+                gain_loss, bucket_loss = selector_losses(model, query, label_tensors(batch, args.objective, device),
+                                                         args.objective, bucket_edges, step_levels)
                 loss = gain_loss + .15 * bucket_loss
                 loss.backward()
                 dense.step()

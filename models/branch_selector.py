@@ -16,6 +16,10 @@ class QueryInput:
     internal: torch.Tensor
     fragments: tuple
 
+    def to(self, device):
+        return QueryInput(self.adjacency.to(device), self.labels.to(device), self.bank.to(device),
+                          self.boundary.to(device), self.internal.to(device), self.fragments)
+
 
 def prepare_query(query, device, label_count):
     adjacency = torch.zeros(query.n, query.n, dtype=torch.float32)
