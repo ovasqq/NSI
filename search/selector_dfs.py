@@ -30,20 +30,24 @@ class Probe:
     domains: Domains
     continuation: tuple[Frame, ...]
     parent_domains: Domains
+    probe_delay: int
 
 
 def search(space, *, seconds, step_limit, delay=128, depths=(10, 24), policy=None, continuation=None,
-           max_probes=32, keep_continuations=True):
+           max_probes=32, keep_continuations=True, probe_delays=None, probe_filter=None):
     """A true policy verdict must prove UNSAT for the selected ancestor frame.
 
     A continuation begins at the current cursor, without repeating earlier work in its root frame.
     Domains and candidate orders are immutable while a frame is active.
+    A probe_filter can sample eligible frames before taking their snapshots.
     """
     started = perf_counter()
     deadline = started + seconds
     pruner = ResidualPruner(space, 'forward')
     stack = []
-    pending = deque()
+    delays = probe_delays or (delay,)
+    remaining = {d: max_probes//len(delays) + (i < max_probes % len(delays)) for i, d in enumerate(delays)}
+    pending = {d: deque() for d in delays if remaining[d]} if policy is not None else {}
     mapping = [-1] * space.q.n
     steps = returns = calls = 0
     outcome = 'unsat'
@@ -54,8 +58,9 @@ def search(space, *, seconds, step_limit, delay=128, depths=(10, 24), policy=Non
         frame = Frame(domains, vertex, candidates, incoming, entry_step=steps, entry_returns=returns)
         depth = len(stack)
         stack.append(frame)
-        if policy is not None and calls < max_probes and depths[0] <= depth <= depths[1] and len(domains) >= 2:
-            pending.append((depth, frame))
+        if pending and depths[0] <= depth <= depths[1] and len(domains) >= 2:
+            for queue in pending.values():
+                queue.append((depth, frame))
 
     def truncate(keep):
         nonlocal returns
@@ -85,13 +90,23 @@ def search(space, *, seconds, step_limit, delay=128, depths=(10, 24), policy=Non
             outcome = 'step_limit'
             break
         if pending:
-            while pending and not pending[0][1].active:
-                pending.popleft()
-            if pending and steps - pending[0][1].entry_step >= delay:
-                depth, ancestor = pending.popleft()
+            due = None
+            for d, queue in pending.items():
+                while queue and not queue[0][1].active:
+                    queue.popleft()
+                if queue:
+                    ready = queue[0][1].entry_step + d
+                    if ready <= steps and (due is None or ready < due[0]):
+                        due = ready, d
+            if due is not None:
+                _, d = due
+                depth, ancestor = pending[d].popleft()
                 calls += 1
-                if calls == max_probes:
-                    pending.clear()
+                remaining[d] -= 1
+                if not remaining[d]:
+                    del pending[d]
+                if probe_filter is not None and not probe_filter(d, depth):
+                    continue
                 prefix = [-1] * space.q.n
                 for item in stack[1:depth+1]:
                     u, image = item.incoming
@@ -99,7 +114,7 @@ def search(space, *, seconds, step_limit, delay=128, depths=(10, 24), policy=Non
                 probe = Probe(depth, steps, steps - ancestor.entry_step, returns - ancestor.entry_returns,
                               tuple(prefix), ancestor.domains,
                               tuple(replace(item) for item in stack[depth:]) if keep_continuations else (),
-                              stack[depth-1].domains if depth else ancestor.domains)
+                              stack[depth-1].domains if depth else ancestor.domains, d)
                 if policy(probe):
                     truncate(depth)
                 continue
