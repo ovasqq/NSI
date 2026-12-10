@@ -36,10 +36,17 @@ def features(n, probe):
             log1p(probe.branch_returns)/8, log1p(probe.step)/12]
 
 
+def domain_features(n, probe):
+    sizes = [len(domain) for domain in probe.domains.values()]
+    return [*features(n, probe), log1p(min(sizes))/8, log1p(max(sizes))/12,
+            log1p(sum(sizes)/len(sizes))/12, sizes.count(1)/len(sizes),
+            sum(size <= 4 for size in sizes)/len(sizes)]
+
+
 def fit(rows):
     if not 0 < sum(r['useful'] for r in rows) < len(rows):
         # No class contrast to fit. Keep the gate closed and report label counts.
-        return -100., [0.] * 6
+        return -100., [0.] * (len(rows[0]['features']) if rows else 6)
     x = torch.tensor([r['features'] for r in rows], dtype=torch.float32)
     y = torch.tensor([float(r['useful']) for r in rows])
     linear = torch.nn.Linear(x.shape[1], 1)
@@ -80,14 +87,14 @@ def rank_hook(model, case, args):
 
 @torch.inference_mode()
 def labels(cases, index, device_graph, ranker, selector, args, output, validation=False,
-           rankings=('dfs', 'neugn')):
+           rankings=('dfs', 'neugn'), record_domain_cost=False):
     rng = Random(args.seed + validation)
     rows = defaultdict(list)
     for i, case in enumerate(cases, 1):
-        space, query, checker, _, _ = prepare(case, index, args, device_graph.device, device_graph, index.graph.num_labels)
+        space, query, checker, _, _ = prepare(case, index, args, torch.device(args.device), device_graph, index.graph.num_labels)
         for name in rankings:
             reorder = rank_hook(ranker, case, args) if name == 'neugn' else None
-            delays = (0, *GATE_AGES) if validation and name == 'dfs' else GATE_AGES
+            delays = (0, *GATE_AGES) if validation and name == 'dfs' and not record_domain_cost else GATE_AGES
             config = SimpleNamespace(steps=args.label_steps, depths=(0, case.query.n-2), delays=delays, samples_per_depth=1)
             _, _, pools = sample_probes(space, config, rng, reorder=reorder)
             probes = [p for stratum in pools.values() for p in stratum]
@@ -108,6 +115,9 @@ def labels(cases, index, device_graph, ranker, selector, args, output, validatio
                            features=features(case.query.n, probe), useful=useful, proof=reason,
                            check_seconds=check_seconds, baseline_steps=control['steps'],
                            baseline_outcome=control['outcome'], baseline_rank_calls=rank_calls)
+                if record_domain_cost:
+                    row.update(domain_features=domain_features(case.query.n, probe), verdict=verdict,
+                               baseline_seconds=control['seconds'])
                 if selector is not None and validation and name == 'dfs' and probe.probe_delay in (0, 128):
                     action, info = decide(selector, query, probe, 0., 'steps')
                     row['selector_score'] = max(v for v in info['predicted_steps'] if v is not None)
@@ -138,11 +148,14 @@ def timed(case, prepared, ranker, selector, gates, thresholds, mode, args):
         tick = perf_counter()
         if policy == 'transformer':
             action, _ = decide(selector, query, probe, thresholds[name], 'steps')
-        elif policy == 'light':
-            action = 'FULL' if (probe.mapping not in checked_prefixes and
-                                score(gates[ranking], features(case.query.n, probe)) > thresholds[name]) else 'SKIP'
-            if action == 'FULL':
-                checked_prefixes.add(probe.mapping)
+        elif policy in ('light', 'light_domains'):
+            action = 'SKIP'
+            if thresholds[name] < 1e30 and probe.mapping not in checked_prefixes:
+                inputs = domain_features(case.query.n, probe) if policy == 'light_domains' else features(case.query.n, probe)
+                gate = gates[name] if name in gates else gates[ranking]
+                if score(gate, inputs) > thresholds[name]:
+                    action = 'FULL'
+                    checked_prefixes.add(probe.mapping)
         else:
             action = 'FULL'
         if policy != 'full':
@@ -253,7 +266,7 @@ def run_timed(bank, index, device_graph, ranker, selector, modes, args, out, cal
     out.mkdir(parents=True, exist_ok=False)
     with (out/'trials.jsonl').open('w', buffering=1) as stream:
         for i, (case, entry) in enumerate(zip(cases, entries, strict=True), 1):
-            prepared = prepare(case, index, args, device_graph.device, device_graph, index.graph.num_labels)
+            prepared = prepare(case, index, args, torch.device(args.device), device_graph, index.graph.num_labels)
             for repeat in range(args.repeats):
                 for mode in rng.sample(modes, len(modes)):
                     row = timed(case, prepared, ranker, selector, gates, thresholds, mode, args)
