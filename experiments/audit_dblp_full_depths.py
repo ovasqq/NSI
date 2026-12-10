@@ -20,7 +20,7 @@ from search.selector_checks import DeviceGraph
 from search.selector_dfs import search
 
 
-def sample_probes(space, args, rng):
+def sample_probes(space, args, rng, *, reorder=None):
     seen = Counter()
     pools = defaultdict(list)
     slot = None
@@ -41,7 +41,8 @@ def sample_probes(space, args, rng):
         return False
 
     baseline = search(space, seconds=inf, step_limit=args.steps, depths=tuple(args.depths), policy=collect,
-                      probe_delays=args.delays, probe_filter=admit, max_probes=len(args.delays)*(args.steps+1))
+                      probe_delays=args.delays, probe_filter=admit, max_probes=len(args.delays)*(args.steps+1),
+                      reorder=reorder)
     return baseline, seen, pools
 
 

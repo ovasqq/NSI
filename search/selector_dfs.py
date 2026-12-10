@@ -34,7 +34,8 @@ class Probe:
 
 
 def search(space, *, seconds, step_limit, delay=128, depths=(10, 24), policy=None, continuation=None,
-           max_probes=32, keep_continuations=True, probe_delays=None, probe_filter=None):
+           max_probes=32, keep_continuations=True, probe_delays=None, probe_filter=None,
+           reorder=None, prefix=None):
     """A true policy verdict must prove UNSAT for the selected ancestor frame.
 
     A continuation begins at the current cursor, without repeating earlier work in its root frame.
@@ -48,15 +49,17 @@ def search(space, *, seconds, step_limit, delay=128, depths=(10, 24), policy=Non
     delays = probe_delays or (delay,)
     remaining = {d: max_probes//len(delays) + (i < max_probes % len(delays)) for i, d in enumerate(delays)}
     pending = {d: deque() for d in delays if remaining[d]} if policy is not None else {}
-    mapping = [-1] * space.q.n
+    mapping = list(prefix) if prefix is not None else [-1] * space.q.n
     steps = returns = calls = 0
     outcome = 'unsat'
     embedding = None
 
     def push(domains, incoming=None):
         vertex, candidates = ordered_candidates(space, domains)
+        depth = space.q.n - len(domains)
+        if reorder is not None and len(candidates) > 1:
+            candidates = reorder(depth, vertex, mapping, candidates)
         frame = Frame(domains, vertex, candidates, incoming, entry_step=steps, entry_returns=returns)
-        depth = len(stack)
         stack.append(frame)
         if pending and depths[0] <= depth <= depths[1] and len(domains) >= 2:
             for queue in pending.values():
@@ -73,6 +76,13 @@ def search(space, *, seconds, step_limit, delay=128, depths=(10, 24), policy=Non
 
     if continuation is not None:
         stack = [replace(frame) for frame in continuation]
+        if reorder is not None:
+            if prefix is None:
+                raise ValueError('A reordered continuation needs its ancestor prefix')
+            for frame in stack:
+                if frame.incoming is not None:
+                    u, image = frame.incoming
+                    mapping[u] = image
     else:
         domains = dict(enumerate(space.cand_set))
         if all(domains.values()):
