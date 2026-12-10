@@ -27,7 +27,7 @@ class NeuGNReorder:
         self.model, self.max_depth, self.device, self.shift = model, max_depth, device, shift
         self.num_g = model.cfg.num_g
         # Fixed per query: Euler sequence from vertex 0, shift 0.
-        self.qenc = encode_query(q, euler_sequence(q))
+        self.qenc = encode_query(q, euler_sequence(q), paper_input=model.cfg.paper_input)
         self.calls = 0
         self.seconds = 0.0
         self.capture_state = capture_state

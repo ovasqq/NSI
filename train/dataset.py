@@ -37,11 +37,12 @@ def component_sizes(g: Graph) -> np.ndarray:
 def make_example(
     g: Graph, start: int, comp_size: int, rng: np.random.Generator,
     min_size: int = 5, max_size: int = 19, walk_retries: int = 10,
+    *, paper_input: bool = False, excluded_images=(),
 ) -> tuple[dict, int] | None:
     size = int(rng.integers(min_size, min(max_size, comp_size) + 1))
     for _ in range(walk_retries):
         walk = random_walk_vertices(g, start, size, rng)
-        if walk is not None:
+        if walk is not None and (not excluded_images or tuple(sorted(walk)) not in excluded_images):
             break
     else:
         return None
@@ -54,7 +55,8 @@ def make_example(
     mapping = list(walk)
     for w in hidden.tolist():
         mapping[w] = -1
-    return encode_state(encode_query(q, seq), mapping, target, shift, g.n), walk[target]
+    qenc = encode_query(q, seq, paper_input=paper_input)
+    return encode_state(qenc, mapping, target, shift, g.n), walk[target]
 
 
 class TrainingStream(IterableDataset):
@@ -65,9 +67,12 @@ class TrainingStream(IterableDataset):
     `steps_per_epoch(batch_size)` batches per epoch."""
 
     def __init__(self, g: Graph, seed: int, start_epoch: int = 0,
-                 min_size: int = 5, max_size: int = 19):
+                 min_size: int = 5, max_size: int = 19, *, paper_input: bool = False,
+                 excluded_images=()):
         self.g, self.seed, self.start_epoch = g, seed, start_epoch
         self.min_size, self.max_size = min_size, max_size
+        self.paper_input = paper_input
+        self.excluded_images = frozenset(excluded_images)
         self.comp = component_sizes(g)
         self.starts = np.flatnonzero(self.comp >= min_size)
 
@@ -83,7 +88,8 @@ class TrainingStream(IterableDataset):
             rng = np.random.default_rng([self.seed, epoch, wid, 1])
             for v in perm[wid::nw].tolist():
                 ex = make_example(self.g, v, int(self.comp[v]), rng,
-                                  self.min_size, self.max_size)
+                                  self.min_size, self.max_size, paper_input=self.paper_input,
+                                  excluded_images=self.excluded_images)
                 if ex is not None:
                     yield ex
             epoch += 1

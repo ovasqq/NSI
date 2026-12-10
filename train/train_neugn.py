@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import time
 from pathlib import Path
 
@@ -18,7 +19,9 @@ import torch
 from torch.utils.data import DataLoader
 
 from data.loaders import load
+from models.encoding import NUM_QVERT
 from models.neugn import NeuGN, NeuGNConfig
+from queries.storage import load_query_set
 from train.dataset import TrainingStream, collate_examples
 
 CKPT_DIR = Path(__file__).resolve().parent.parent / "checkpoints"
@@ -77,6 +80,8 @@ def main(argv=None) -> None:
     ap.add_argument("--ffn", type=int, default=1024)
     ap.add_argument("--gcn-layers", type=int, default=2)
     ap.add_argument("--dropout", type=float, default=0.1)
+    ap.add_argument("--input-variant", choices=("legacy", "paper"),
+                    help="NeuGN input and QSExtractor variant (default for new runs: legacy)")
     ap.add_argument("--no-token-labels", action="store_true")
     ap.add_argument("--no-gcn", action="store_true", help="ablation: without QSExtractor")
     ap.add_argument("--min-size", type=int, default=5)
@@ -85,10 +90,24 @@ def main(argv=None) -> None:
     ap.add_argument("--device", default="auto")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--save-every", type=int, default=10)
+    ap.add_argument("--keep-epochs", type=int, nargs="+", default=[],
+                    help="Keep a numbered copy of the checkpoint at these completed epochs.")
+    ap.add_argument("--exclude-query-bank", type=Path, help="Exclude test query image sets from training.")
+    ap.add_argument("--steps-per-epoch", type=int, help="Override epoch length for smoke tests.")
     resume = ap.add_mutually_exclusive_group()
     resume.add_argument("--resume", action="store_true")
     resume.add_argument("--resume-from", help="Resume model, optimizer and scheduler into a new run.")
     args = ap.parse_args(argv)
+    if args.steps_per_epoch is not None and args.steps_per_epoch <= 0:
+        ap.error("--steps-per-epoch must be positive")
+    if any(epoch < 1 or epoch > args.epochs for epoch in args.keep_epochs):
+        ap.error("--keep-epochs values must be in 1..--epochs")
+
+    run_dir = CKPT_DIR / args.graph / args.run
+    ckpt_path = run_dir / "model.pt"
+    if args.input_variant == "paper" and not (args.resume or args.resume_from):
+        if ckpt_path.exists() or (run_dir / "log.jsonl").exists():
+            ap.error("a fresh paper run needs a new --run directory")
 
     torch.manual_seed(args.seed)
     device = pick_device(args.device)
@@ -97,14 +116,13 @@ def main(argv=None) -> None:
         g = load_dblp_proxy15()
     else:
         g = load(args.graph)
-    run_dir = CKPT_DIR / args.graph / args.run
     run_dir.mkdir(parents=True, exist_ok=True)
-    ckpt_path = run_dir / "model.pt"
 
     cfg = NeuGNConfig(
         num_g=g.n, num_labels=int(g.labels.max()) + 1, d=args.d, layers=args.layers,
         heads=args.heads, ffn=args.ffn, gcn_layers=args.gcn_layers, dropout=args.dropout,
         token_labels=not args.no_token_labels, use_gcn=not args.no_gcn,
+        input_variant=args.input_variant or "legacy",
     )
     source = Path(args.resume_from) if args.resume_from else ckpt_path
     if args.resume_from and (source.resolve() == ckpt_path.resolve() or ckpt_path.exists()
@@ -113,7 +131,12 @@ def main(argv=None) -> None:
     ck = None
     if args.resume_from or (args.resume and source.exists()):
         ck = torch.load(source, map_location="cpu", weights_only=False)
-        if args.resume_from:
+        if args.exclude_query_bank is None and ck["args"].get("exclude_query_bank"):
+            args.exclude_query_bank = Path(ck["args"]["exclude_query_bank"])
+        source_variant = ck["config"].get("input_variant", "legacy")
+        if args.input_variant is not None and args.input_variant != source_variant:
+            ap.error("cannot change NeuGN input variant when resuming a checkpoint")
+        if args.resume_from or source_variant == "paper":
             saved = ck["args"]
             if saved["graph"] != args.graph:
                 ap.error("source checkpoint belongs to another graph")
@@ -126,6 +149,9 @@ def main(argv=None) -> None:
                 setattr(args, key, getattr(cfg, key))
             args.no_token_labels, args.no_gcn = not cfg.token_labels, not cfg.use_gcn
             torch.manual_seed(args.seed)
+    if cfg.paper_input and args.max_size > NUM_QVERT:
+        ap.error(f"paper NeuGN supports up to {NUM_QVERT} query vertices")
+    args.input_variant = cfg.input_variant
     model = NeuGN(cfg).to(device)
     opt = torch.optim.Adam(model.parameters(), lr=args.lr)
     sched = torch.optim.lr_scheduler.ExponentialLR(opt, gamma=args.gamma)
@@ -137,19 +163,29 @@ def main(argv=None) -> None:
         start_epoch = ck["epoch"] + 1
         del ck
         print(f"Resuming from {source}, {start_epoch} epochs already completed", flush=True)
+    exclusions = set()
+    if args.exclude_query_bank:
+        queries, meta = load_query_set(args.exclude_query_bank)
+        if meta.get("graph") != args.graph or any(len(q.origin) != q.graph.n for q in queries):
+            ap.error("expected an exclusion bank from the training graph with saved query images")
+        exclusions = {tuple(sorted(q.origin)) for q in queries}
+        args.exclude_query_bank = str(args.exclude_query_bank.resolve())
     (run_dir / "config.json").write_text(json.dumps(dict(model=cfg.to_dict(), args=vars(args)), indent=1))
 
-    stream = TrainingStream(g, args.seed, start_epoch, args.min_size, args.max_size)
+    stream = TrainingStream(g, args.seed, start_epoch, args.min_size, args.max_size,
+                            paper_input=cfg.paper_input, excluded_images=exclusions)
     loader = DataLoader(stream, batch_size=args.batch, collate_fn=collate_examples,
                         num_workers=args.workers, persistent_workers=args.workers > 0)
     batches = iter(loader)
-    steps = stream.steps_per_epoch(args.batch)
+    steps = args.steps_per_epoch or stream.steps_per_epoch(args.batch)
     print(f"{args.graph}: {g.n} vertices, {len(stream.starts)} start vertices, "
           f"{steps} steps/epoch, {sum(p.numel() for p in model.parameters()):,} params, {device}")
 
     with open(run_dir / "log.jsonl", "a") as log:
         for epoch in range(start_epoch, args.epochs):
             model.train()
+            if device.type == "cuda":
+                torch.cuda.reset_peak_memory_stats(device)
             t0 = time.time()
             tot_loss = tot_top1 = tot_top10 = tot = 0
             for _ in range(steps):
@@ -162,11 +198,21 @@ def main(argv=None) -> None:
             rec = dict(epoch=epoch, loss=tot_loss / tot, top1=tot_top1 / tot,
                        top10=tot_top10 / tot, lr=sched.get_last_lr()[0],
                        seconds=time.time() - t0)
+            if device.type == "cuda":
+                rec["peak_cuda_reserved_mib"] = round(torch.cuda.max_memory_reserved(device) / 2**20)
             log.write(json.dumps(rec) + "\n")
             log.flush()
             print(f"epoch {epoch:4d}  loss {rec['loss']:.3f}  top1 {rec['top1']:.3f}  "
                   f"top10 {rec['top10']:.3f}  {rec['seconds']:.1f}s", flush=True)
-            if (epoch + 1) % args.save_every == 0 or epoch + 1 == args.epochs:
+            completed = epoch + 1
+            if completed in args.keep_epochs:
+                milestone = run_dir / f"model_epoch{completed:04d}.pt"
+                save_checkpoint(milestone, model, opt, sched, epoch, args)
+                latest = ckpt_path.with_suffix(".link")
+                latest.unlink(missing_ok=True)
+                os.link(milestone, latest)
+                latest.replace(ckpt_path)
+            elif completed % args.save_every == 0 or completed == args.epochs:
                 save_checkpoint(ckpt_path, model, opt, sched, epoch, args)
 
 

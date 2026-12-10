@@ -72,6 +72,45 @@ def test_training_examples_are_consistent(g):
         assert (state["tok_label"][content == cls_id(g.n)] == g.labels[target_id]).all()
 
 
+def test_paper_input_embeddings(g):
+    # Figure 2 walk a,c,b,d,c,d,e. First-visit IDs follow Appendix B.3.
+    q = Graph.from_edges(5, [(0, 2), (2, 1), (1, 3), (2, 3), (3, 4)], [0, 1, 2, 1, 2])
+    seq = [0, 2, 1, 3, 2, 3, 4]
+    qenc = encode_query(q, seq, paper_input=True)
+    state = encode_state(qenc, [6, 5, 4, 3, -1], target=3, shift=62, num_g=g.n)
+    cls, pad = cls_id(g.n), pad_id(g.n)
+    assert state["content"].tolist() == [6, 4, 5, cls, 4, cls, pad]
+    assert state["qvert"].tolist() == [62, 63, 0, 1, 63, 1, 2]
+    assert state["anchor_qvert"] == 1
+
+    singleton = Graph.from_edges(1, [], [0])
+    short = encode_state(encode_query(singleton, [0], paper_input=True), [-1], 0, 0, g.n)
+    batch = collate([state, short])
+    model = NeuGN(NeuGNConfig(g.n, 3, d=64, layers=1, ffn=64, input_variant="paper")).eval()
+    weights = model.qvert_emb.weight
+    torch.testing.assert_close(weights @ weights.T, torch.eye(64), atol=1e-6, rtol=1e-6)
+    assert model.label_emb is None and all(layer.bias is None for layer in model.qs.layers)
+    assert (model.qs.vertices(batch["q_labels"], batch["q_adj"]) >= 0).all()
+
+    received = {}
+
+    def capture_input(module, args, kwargs):
+        received["input"] = args[0]
+        received["padding"] = kwargs["src_key_padding_mask"]
+
+    h_q = model.query_vector(batch)
+    with model.encoder.register_forward_pre_hook(capture_input, with_kwargs=True):
+        model(batch, h_q)
+    absolute = model.pos_emb.weight[:9]
+    x = received["input"][0] - absolute
+    torch.testing.assert_close(x[0], h_q[0])
+    torch.testing.assert_close(x[1], model.content_emb.weight[cls] + weights[1])
+    torch.testing.assert_close(x[2:], model.content_emb(batch["content"][0]) + weights[batch["qvert"][0]])
+    torch.testing.assert_close(x[1], x[5])
+    torch.testing.assert_close(x[1], x[7])
+    assert received["padding"].tolist() == [[False] * 9, [False] * 3 + [True] * 6]
+
+
 def test_stream_skips_small_components():
     nxg = nx.disjoint_union(nx.path_graph(10), nx.path_graph(3))
     for v in nxg.nodes:
@@ -83,11 +122,12 @@ def test_stream_skips_small_components():
     assert batch["content"].shape[0] == 4
 
 
-@pytest.mark.parametrize("kw", [{}, {"use_gcn": False}, {"token_labels": False}])
+@pytest.mark.parametrize("kw", [{}, {"use_gcn": False}, {"token_labels": False}, {"input_variant": "paper"}])
 def test_model_forward_and_learning(g, kw):
     model = small_model(g, **kw).train()
     rng = np.random.default_rng(0)
-    items = [make_example(g, int(rng.integers(g.n)), g.n, rng) for _ in range(16)]
+    items = [make_example(g, int(rng.integers(g.n)), g.n, rng,
+                          paper_input=model.cfg.paper_input) for _ in range(16)]
     batch = collate_examples(items)
     logits = model(batch)
     assert logits.shape == (16, g.n)
@@ -109,8 +149,9 @@ def test_model_forward_and_learning(g, kw):
     assert loss.item() < 0.5 * first
 
 
-def test_hook_preserves_completeness(g):
-    model = small_model(g)
+@pytest.mark.parametrize("input_variant", ["legacy", "paper"])
+def test_hook_preserves_completeness(g, input_variant):
+    model = small_model(g, input_variant=input_variant)
     rng = np.random.default_rng(3)
     for _ in range(20):
         q = sample_query(g, int(rng.integers(4, 9)), rng).graph

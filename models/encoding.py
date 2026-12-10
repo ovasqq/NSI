@@ -7,7 +7,8 @@ A state is (query Q, its Euler sequence, partial mapping, target vertex):
     mapping[w]   if w is mapped (a vertex id of G),
     CLS          if w is the target (all occurrences),
     PAD          otherwise;
-- query-vertex token: (w + shift) mod NUM_QVERT (cyclic shift, NeuGN);
+- query-vertex token: cyclically shifted vertex ID (legacy) or first-visit
+  index (paper Appendix B.3);
 - label token: label of w (our addition, switchable in the model).
 """
 
@@ -38,7 +39,8 @@ def gcn_adjacency(q: Graph) -> np.ndarray:
     return a * d[:, None] * d[None, :]
 
 
-def encode_query(q: Graph, seq: list[int], cand_count: np.ndarray | None = None) -> dict:
+def encode_query(q: Graph, seq: list[int], cand_count: np.ndarray | None = None,
+                 *, paper_input: bool = False) -> dict:
     """Parts of the input that do not depend on the mapping. `cand_count` (if
     given) is per query vertex |C(u)| — used by the inductive model only."""
     seq_arr = np.asarray(seq, dtype=np.int64)
@@ -48,6 +50,11 @@ def encode_query(q: Graph, seq: list[int], cand_count: np.ndarray | None = None)
         q_labels=q.labels.copy(),
         q_adj=gcn_adjacency(q),
     )
+    if paper_input:
+        if q.n > NUM_QVERT:
+            raise ValueError(f"paper NeuGN supports up to {NUM_QVERT} query vertices")
+        first_visit = {vertex: index for index, vertex in enumerate(dict.fromkeys(seq))}
+        out["paper_positions"] = np.array([first_visit[w] for w in range(q.n)], dtype=np.int64)
     if cand_count is not None:
         out["cand_count"] = np.asarray(cand_count, dtype=np.float32)
     return out
@@ -63,11 +70,16 @@ def encode_state(
     content = np.where(m[seq] >= 0, m[seq], pad_id(num_g))
     if target is not None:
         content[seq == target] = cls_id(num_g)
+    positions = qenc.get("paper_positions")
     state = dict(
         qenc,
         content=content,
-        qvert=(seq + shift) % NUM_QVERT,
+        qvert=((seq if positions is None else positions[seq]) + shift) % NUM_QVERT,
     )
+    if positions is not None:
+        if target is None:
+            raise ValueError("paper NeuGN input requires a target vertex")
+        state["anchor_qvert"] = (int(positions[target]) + shift) % NUM_QVERT
     if "cand_count" in qenc:
         state["cand_count"] = qenc["cand_count"][seq]  # per token
     return state
@@ -102,6 +114,8 @@ def collate(states: list[dict], targets: list[int] | None = None) -> dict[str, t
                  q_labels=q_labels, q_adj=q_adj, q_mask=q_mask)
     if has_cand:
         batch["cand_count"] = cand_count
+    if "anchor_qvert" in states[0]:
+        batch["anchor_qvert"] = torch.tensor([s["anchor_qvert"] for s in states], dtype=torch.long)
     if targets is not None:
         batch["target"] = torch.tensor(targets, dtype=torch.long)
     return batch

@@ -2,8 +2,8 @@
 over the Euler sequence). Output: logits over all vertices of G for the
 vertex marked CLS.
 
-Input sequence: [h_Q] [anchor] tok_1 … tok_L, where
-tok_j = content_emb + qvert_emb + pos_emb (+ label_emb if token_labels).
+Input sequence: [h_Q] [anchor] tok_1 … tok_L. The paper variant shares the
+anchor's content and vertex-position embeddings with the target CLS tokens.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from models.encoding import NUM_QVERT
+from models.encoding import NUM_QVERT, cls_id
 
 
 @dataclass
@@ -30,24 +30,41 @@ class NeuGNConfig:
     max_len: int = 512  # max Euler-sequence length (+2 for h_Q and anchor)
     token_labels: bool = True
     use_gcn: bool = True  # False = ablation "without GCN"
+    input_variant: str = "legacy"
+
+    def __post_init__(self):
+        if self.input_variant not in ("legacy", "paper"):
+            raise ValueError(f"Unknown NeuGN input variant: {self.input_variant}")
+        if self.paper_input:
+            self.token_labels = False
+
+    @property
+    def paper_input(self) -> bool:
+        return self.input_variant == "paper"
 
     def to_dict(self) -> dict:
-        return asdict(self)
+        config = asdict(self)
+        if self.input_variant == "legacy":
+            del config["input_variant"]
+        return config
 
 
 class QSExtractor(nn.Module):
     """Label embedding -> GCN layers -> max-pooling -> h_Q."""
 
-    def __init__(self, cfg: NeuGNConfig):
+    def __init__(self, cfg, *, paper_input: bool = False):
         super().__init__()
+        self.paper_input = paper_input
         self.label_emb = nn.Embedding(cfg.num_labels, cfg.d)
-        self.layers = nn.ModuleList(nn.Linear(cfg.d, cfg.d) for _ in range(cfg.gcn_layers))
+        self.layers = nn.ModuleList(
+            nn.Linear(cfg.d, cfg.d, bias=not self.paper_input) for _ in range(cfg.gcn_layers)
+        )
 
     def vertices(self, q_labels, q_adj):
         h = self.label_emb(q_labels)  # (B, n, d)
         for i, lin in enumerate(self.layers):
             h = q_adj @ lin(h)
-            if i + 1 < len(self.layers):
+            if self.paper_input or i + 1 < len(self.layers):
                 h = torch.relu(h)
         return h
 
@@ -61,14 +78,16 @@ class NeuGN(nn.Module):
         super().__init__()
         self.cfg = cfg
         d = cfg.d
-        self.qs = QSExtractor(cfg) if cfg.use_gcn else None
+        self.qs = QSExtractor(cfg, paper_input=cfg.paper_input) if cfg.use_gcn else None
         self.content_emb = nn.Embedding(cfg.num_g + 2, d)  # + PAD, CLS
         self.qvert_emb = nn.Embedding(NUM_QVERT, d)
         self.pos_emb = nn.Embedding(cfg.max_len + 2, d)
         self.label_emb = nn.Embedding(cfg.num_labels, d) if cfg.token_labels else None
-        self.anchor = nn.Parameter(torch.randn(d) * 0.02)
+        self.anchor = None if cfg.paper_input else nn.Parameter(torch.randn(d) * 0.02)
         self.no_query = nn.Parameter(torch.zeros(d))  # stands in for h_Q without GCN
-        self.norm_in = nn.LayerNorm(d)
+        self.norm_in = nn.Identity() if cfg.paper_input else nn.LayerNorm(d)
+        if cfg.paper_input:
+            nn.init.orthogonal_(self.qvert_emb.weight)
         layer = nn.TransformerEncoderLayer(
             d, cfg.heads, cfg.ffn, cfg.dropout, batch_first=True, activation="gelu"
         )
@@ -114,7 +133,11 @@ class NeuGN(nn.Module):
             h_q = self.query_vector(batch)
 
         tok = self.mapping_tokens(batch)
-        x = torch.cat([h_q[:, None], self.anchor.expand(b, 1, -1), tok], dim=1)
+        if self.cfg.paper_input:
+            anchor = self.content_emb.weight[cls_id(self.cfg.num_g)] + self.qvert_emb(batch["anchor_qvert"])
+        else:
+            anchor = self.anchor.expand(b, -1)
+        x = torch.cat([h_q[:, None], anchor[:, None], tok], dim=1)
         x = x + self.pos_emb(torch.arange(L + 2, device=x.device))[None]
         x = self.norm_in(x)
 

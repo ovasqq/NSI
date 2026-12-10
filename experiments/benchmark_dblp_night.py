@@ -85,6 +85,13 @@ def rank_hook(model, case, args):
     return NeuGNReorder(model, case.query, args.rank_depth, args.device, domain_only=True)
 
 
+def measure_fragment(checker, probe, vertices):
+    started = perf_counter()
+    fragment = SimpleNamespace(mapping=probe.mapping, domains={u: probe.domains[u] for u in vertices})
+    verdict, reason = checker(fragment, 'FULL')
+    return verdict, reason, perf_counter()-started
+
+
 @torch.inference_mode()
 def labels(cases, index, device_graph, ranker, selector, args, output, validation=False,
            rankings=('dfs', 'neugn'), record_domain_cost=False):
@@ -133,11 +140,11 @@ def labels(cases, index, device_graph, ranker, selector, args, output, validatio
 
 
 @torch.inference_mode()
-def timed(case, prepared, ranker, selector, gates, thresholds, mode, args):
+def timed(case, prepared, ranker, selector, gates, thresholds, mode, args, *, choose_fragment=None):
     name, ranking, policy, delay, restricted = mode
     space, query, checker, setup, check_setup = prepared
     tick = perf_counter()
-    reorder = rank_hook(ranker, case, args) if ranking == 'neugn' else None
+    reorder = rank_hook(ranker, case, args) if ranker is not None and ranking != 'dfs' else None
     rank_setup = perf_counter()-tick if reorder else 0.
     overhead = setup + rank_setup + (check_setup if policy != 'skip' else 0.)
     stats = Counter()
@@ -156,6 +163,8 @@ def timed(case, prepared, ranker, selector, gates, thresholds, mode, args):
                 if score(gate, inputs) > thresholds[name]:
                     action = 'FULL'
                     checked_prefixes.add(probe.mapping)
+        elif policy == 'fragment':
+            action = choose_fragment(name, space, probe)
         else:
             action = 'FULL'
         if policy != 'full':
@@ -164,9 +173,15 @@ def timed(case, prepared, ranker, selector, gates, thresholds, mode, args):
         if action == 'SKIP':
             stats['skips'] += 1
             return False
-        verdict, reason, elapsed = measure_check(checker, probe, action)
-        stats.update(check_seconds=elapsed, checks=1, cuts=verdict=='unsat', fragment_calls=isinstance(action, tuple),
-                     unknown=verdict=='unknown')
+        while True:
+            measure = measure_fragment if policy == 'fragment' and isinstance(action, tuple) else measure_check
+            verdict, _, elapsed = measure(checker, probe, action)
+            stats.update(check_seconds=elapsed, checks=1, cuts=verdict=='unsat',
+                         fragment_calls=isinstance(action, tuple), unknown=verdict=='unknown')
+            if policy != 'fragment' or action == 'FULL' or verdict == 'unsat':
+                break
+            stats['full_fallbacks'] += 1
+            action = 'FULL'
         return verdict == 'unsat'
 
     result = search(space, seconds=max(0., args.seconds-overhead), step_limit=args.steps, probe_delays=ages,
@@ -207,7 +222,7 @@ def summarize(rows, modes):
             common_queries=len(gains), step_gain_histogram=dict(gains_histogram), step_gain_counts={'less':sum(v>0 for v in gains),'same':sum(v==0 for v in gains),
                                                        'more':sum(v<0 for v in gains)},
             **{k:sum(r.get(k,0) for r in selected) for k in ('steps','rank_calls','rank_seconds','gate_seconds',
-                'check_seconds','checks','cuts','gate_calls','skips','unknown','fragment_calls')})
+                'check_seconds','checks','cuts','gate_calls','skips','unknown','fragment_calls','full_fallbacks')})
     return summary
 
 
@@ -258,7 +273,8 @@ def calibrate(train, validation):
     return dict(gates=gates, thresholds=thresholds, reports=reports, counts=counts)
 
 
-def run_timed(bank, index, device_graph, ranker, selector, modes, args, out, calibration=None):
+def run_timed(bank, index, device_graph, ranker, selector, modes, args, out, calibration=None,
+              *, choose_fragment=None):
     rng = Random(args.seed)
     rows = []
     gates, thresholds = (calibration[k] if calibration else {} for k in ('gates', 'thresholds'))
@@ -269,7 +285,9 @@ def run_timed(bank, index, device_graph, ranker, selector, modes, args, out, cal
             prepared = prepare(case, index, args, torch.device(args.device), device_graph, index.graph.num_labels)
             for repeat in range(args.repeats):
                 for mode in rng.sample(modes, len(modes)):
-                    row = timed(case, prepared, ranker, selector, gates, thresholds, mode, args)
+                    model = ranker.get(mode[1]) if isinstance(ranker, dict) else ranker
+                    row = timed(case, prepared, model, selector, gates, thresholds, mode, args,
+                                choose_fragment=choose_fragment)
                     row.update(repeat=repeat, size=case.query.n, density=entry.density)
                     rows.append(row)
                     json_line(stream, row)
