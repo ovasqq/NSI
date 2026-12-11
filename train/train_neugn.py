@@ -52,6 +52,25 @@ def load_model(path: Path, device: str | torch.device = "cpu") -> NeuGN:
     return model.to(device).eval()
 
 
+def restore_training_state(model, opt, checkpoint):
+    weights = checkpoint["model"]
+    old_positions = weights["pos_emb.weight"]
+    position_weight = model.pos_emb.weight
+    old_rows = old_positions.shape[0]
+    extra_rows = position_weight.shape[0] - old_rows
+    if extra_rows:
+        positions = position_weight.detach().to(device=old_positions.device, copy=True)
+        positions[:old_rows].copy_(old_positions)
+        weights = {**weights, "pos_emb.weight": positions}
+    model.load_state_dict(weights)
+    opt.load_state_dict(checkpoint["opt"])
+    if extra_rows:
+        state = opt.state.get(position_weight, {})
+        for name in ("exp_avg", "exp_avg_sq", "max_exp_avg_sq"):
+            if name in state:
+                state[name] = torch.nn.functional.pad(state[name], (0, 0, 0, extra_rows))
+
+
 def train_step(model, opt, batch, device):
     batch = {k: v.to(device) for k, v in batch.items()}
     logits = model(batch)
@@ -80,6 +99,7 @@ def main(argv=None) -> None:
     ap.add_argument("--ffn", type=int, default=1024)
     ap.add_argument("--gcn-layers", type=int, default=2)
     ap.add_argument("--dropout", type=float, default=0.1)
+    ap.add_argument("--max-len", type=int, help="Maximum Euler walk length. May be increased on resume.")
     ap.add_argument("--input-variant", choices=("legacy", "paper"),
                     help="NeuGN input and QSExtractor variant (default for new runs: legacy)")
     ap.add_argument("--no-token-labels", action="store_true")
@@ -100,6 +120,8 @@ def main(argv=None) -> None:
     args = ap.parse_args(argv)
     if args.steps_per_epoch is not None and args.steps_per_epoch <= 0:
         ap.error("--steps-per-epoch must be positive")
+    if args.max_len is not None and args.max_len < 1:
+        ap.error("--max-len must be positive")
     if any(epoch < 1 or epoch > args.epochs for epoch in args.keep_epochs):
         ap.error("--keep-epochs values must be in 1..--epochs")
 
@@ -123,6 +145,7 @@ def main(argv=None) -> None:
         heads=args.heads, ffn=args.ffn, gcn_layers=args.gcn_layers, dropout=args.dropout,
         token_labels=not args.no_token_labels, use_gcn=not args.no_gcn,
         input_variant=args.input_variant or "legacy",
+        max_len=args.max_len or NeuGNConfig.max_len,
     )
     source = Path(args.resume_from) if args.resume_from else ckpt_path
     if args.resume_from and (source.resolve() == ckpt_path.resolve() or ckpt_path.exists()
@@ -149,16 +172,22 @@ def main(argv=None) -> None:
                 setattr(args, key, getattr(cfg, key))
             args.no_token_labels, args.no_gcn = not cfg.token_labels, not cfg.use_gcn
             torch.manual_seed(args.seed)
+        saved_max_len = ck["config"].get("max_len", NeuGNConfig.max_len)
+        if args.max_len is not None and args.max_len < saved_max_len:
+            ap.error("--max-len cannot shrink a checkpoint's positional embeddings")
+        cfg.max_len = args.max_len or saved_max_len
+        if cfg.max_len > saved_max_len:
+            print(f"Expanding Euler walk limit: {saved_max_len} -> {cfg.max_len}", flush=True)
     if cfg.paper_input and args.max_size > NUM_QVERT:
         ap.error(f"paper NeuGN supports up to {NUM_QVERT} query vertices")
     args.input_variant = cfg.input_variant
+    args.max_len = cfg.max_len
     model = NeuGN(cfg).to(device)
     opt = torch.optim.Adam(model.parameters(), lr=args.lr)
     sched = torch.optim.lr_scheduler.ExponentialLR(opt, gamma=args.gamma)
     start_epoch = 0
     if ck is not None:
-        model.load_state_dict(ck["model"])
-        opt.load_state_dict(ck["opt"])
+        restore_training_state(model, opt, ck)
         sched.load_state_dict(ck["sched"])
         start_epoch = ck["epoch"] + 1
         del ck

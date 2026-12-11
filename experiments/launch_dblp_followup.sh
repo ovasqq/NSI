@@ -57,10 +57,14 @@ done
         resume=()
         if [[ -s "$rank_dir/model.pt" ]]; then
             resume=(--resume)
+        elif [[ -d "$rank_dir" ]]; then
+            previous=$(mktemp -d "$run/paper_interrupted_XXXXXXXX")
+            mv "$rank_dir" "$previous/paper"
+            printf 'Saved interrupted training directory: %s/paper\n' "$previous"
         fi
         if [[ ! -s "$rank_dir/model_epoch0120.pt" ]]; then
             "$py" -u -m train.train_neugn --graph dblp_proxy15 --run "$rank_dir" --device cuda:0 \
-                --input-variant paper --layers 4 --min-size 5 --max-size 32 --seed 19 \
+                --input-variant paper --layers 4 --min-size 5 --max-size 32 --max-len 1024 --seed 19 \
                 --epochs 120 --batch "${RANK_BATCH:-512}" --workers "${RANK_WORKERS:-2}" \
                 --save-every 10 --keep-epochs "${milestones[@]}" \
                 --exclude-query-bank "$run/rank_bank/queries.json" "${resume[@]}"
