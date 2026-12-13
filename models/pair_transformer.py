@@ -279,7 +279,20 @@ class PairTransformer(nn.Module):
             )
             bias = bias.masked_fill(~keep[:, None, None], float("-inf"))
         with stage("encoder"):
-            hidden = model.encoder(tokens, mask=bias.flatten(0, 1), is_causal=False)
+            # The fused eval-only TransformerEncoderLayer path can interpret
+            # nonzero additive relation biases as blocked edges. Use the same
+            # post-norm NeuGN layer operations in training and inference.
+            hidden = tokens
+            mask = bias.flatten(0, 1)
+            for layer in model.encoder.layers:
+                attended, _ = layer.self_attn(
+                    hidden, hidden, hidden, attn_mask=mask, need_weights=False
+                )
+                hidden = layer.norm1(hidden + layer.dropout1(attended))
+                ff = layer.linear2(layer.dropout(layer.activation(layer.linear1(hidden))))
+                hidden = layer.norm2(hidden + layer.dropout2(ff))
+            if model.encoder.norm is not None:
+                hidden = model.encoder.norm(hidden)
         with stage("readout"):
             ranks = model.out(hidden[:, 1])
             actions = batch["actions"].to(hidden.dtype)

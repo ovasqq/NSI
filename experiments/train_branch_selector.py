@@ -1,6 +1,7 @@
 """Train and evaluate an independent Transformer on one fixed DBLP graph."""
 
 import argparse
+from bisect import bisect_right
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from hashlib import file_digest, sha256
@@ -125,10 +126,11 @@ def prepare(case, index, args, model_device, device_graph, label_count):
     setup = perf_counter() - tick
     tick = perf_counter()
     query = prepare_query(case.query, model_device, label_count)
+    fragment_check = getattr(args, 'fragment_check', 'enumerate')
     if device_graph is None:
-        checker = CPUChecks(space, args.fragment_budget)
+        checker = CPUChecks(space, args.fragment_budget, fragment_check)
     else:
-        checker = DeviceChecks(space, device_graph, query, args.fragment_budget, args.arc_rounds)
+        checker = DeviceChecks(space, device_graph, query, args.fragment_budget, args.arc_rounds, fragment_check)
     if model_device.type == 'cuda':
         torch.cuda.synchronize(model_device)
     return space, query, checker, setup, perf_counter() - tick
@@ -160,19 +162,45 @@ def describe_replay(reference, proof, overhead):
                 savings_lower_bound=proof and not complete)
 
 
-def solve(space, args, delay, policy=None, *, overhead=0., audit=False, steps_only=False):
+def solve(space, args, delay, policy=None, *, overhead=0., audit=False, steps_only=False,
+          probe_delays=None, depths=None):
     return search(space, seconds=inf if steps_only else max(0., args.seconds-overhead), step_limit=args.steps,
-                  delay=delay, depths=tuple(args.depths), policy=policy, max_probes=args.max_calls,
-                  keep_continuations=audit)
+                  delay=delay, depths=tuple(depths or args.depths), policy=policy, max_probes=args.max_calls,
+                  keep_continuations=audit, probe_delays=probe_delays)
 
 
-def collect(case, space, query, checker, args, stream, rng):
-    probes = []
-    solve(space, args, args.delay, probes.append, audit=True, steps_only=args.objective == 'steps')
-    probes = rng.sample(probes, min(len(probes), args.train_states))
-    samples = []
+def balanced_replays(space, probes, args, rng):
+    groups = defaultdict(list)
     for probe in probes:
         reference = replay(space, probe, args)
+        bucket = bisect_right(BUCKETS, reference['steps'])
+        groups[probe.probe_delay, bucket].append((probe, reference))
+    pools = list(groups.values())
+    for pool in pools:
+        rng.shuffle(pool)
+    rng.shuffle(pools)
+    selected = []
+    while pools and len(selected) < args.train_states:
+        for pool in pools:
+            selected.append(pool.pop())
+            if len(selected) == args.train_states:
+                break
+        pools = [pool for pool in pools if pool]
+    return selected
+
+
+def collect(case, space, query, checker, args, stream, rng, *, training=False):
+    probes = []
+    delays = args.train_delays if training else None
+    solve(space, args, args.delay, probes.append, audit=True, steps_only=args.objective == 'steps',
+          probe_delays=delays, depths=args.train_depths if training else None)
+    if delays:
+        selected = balanced_replays(space, probes, args, rng)
+    else:
+        selected = [(probe, replay(space, probe, args))
+                    for probe in rng.sample(probes, min(len(probes), args.train_states))]
+    samples = []
+    for probe, reference in selected:
         inputs = pack(probe)
         assigned = torch.as_tensor([u >= 0 for u in probe.mapping], device=query.bank.device).float()
         indices = candidate_indices(query, assigned).tolist()
@@ -186,6 +214,7 @@ def collect(case, space, query, checker, args, stream, rng):
             outcomes.append(dict(action=action, outcome=verdict, proof=reason, check_seconds=cost,
                                  **describe_replay(reference, verdict == 'unsat', cost)))
         row = dict(query=case.key, depth=probe.depth, step=probe.step, inputs=inputs,
+                   probe_delay=probe.probe_delay, branch_steps=probe.branch_steps,
                    baseline_steps=reference['steps'], baseline_outcome=reference['outcome'], actions=outcomes)
         json_line(stream, row)
         samples.append(row)
@@ -261,7 +290,7 @@ def train(model, epochs, args, out):
         print(f'epoch {epoch}: loss={sum(losses)/len(losses):.5f} batches={len(losses)} updates={updates}', flush=True)
         state = dict(model=model.state_dict(), epoch=epoch, graph='dblp_proxy15', graph_sha256=DIGEST,
                      objective=args.objective, gain_step_edges=GAIN_STEP_EDGES if step_objective else None,
-                     image_embeddings=model.image is not None)
+                     image_embeddings=model.image is not None, fragment_check=args.fragment_check)
         temporary = out/'selector.pt.tmp'
         torch.save(state, temporary)
         temporary.replace(out/'selector.pt')
@@ -472,6 +501,9 @@ def main():
                         help='Sample and label new DBLP training queries every epoch')
     parser.add_argument('--train-example-limit', type=int, help='Use exactly this many labeled DFS states per training set')
     parser.add_argument('--depths', type=int, nargs=2, default=[10, 24])
+    parser.add_argument('--train-depths', type=int, nargs=2, help='Override eligible depths for training labels only')
+    parser.add_argument('--train-delays', type=int, nargs='+', help='Collect training probes at multiple branch ages')
+    parser.add_argument('--fragment-check', choices=('enumerate', 'propagate'), default='enumerate')
     parser.add_argument('--seconds', type=float, default=1.)
     parser.add_argument('--replay-seconds', type=float, default=.15)
     parser.add_argument('--objective', choices=('seconds', 'steps'), default='seconds')
@@ -497,15 +529,19 @@ def main():
         args.validation_offset = args.offset + args.train_queries
     if args.test_offset is None:
         args.test_offset = args.validation_offset + args.validation_queries
-    positive = (args.train_queries, args.validation_queries, args.test_queries, args.delay, args.steps,
+    positive = (args.train_queries, args.validation_queries, args.test_queries, args.steps,
                 args.replay_steps, args.train_states, args.max_calls, args.epochs, args.batch,
                 args.fragment_budget, args.arc_rounds, args.test_repeats, args.lr, args.seconds, args.replay_seconds)
     sizes = (args.train_sizes, args.validation_sizes, args.test_sizes)
     if (any(not isfinite(x) or x <= 0 for x in positive)
             or min(args.offset, args.validation_offset, args.test_offset) < 0
+            or args.delay < 0
             or any(min(group) < 3 or len(set(group)) != len(group) for group in sizes)
             or (args.train_example_limit is not None and args.train_example_limit < 1)
             or (step_objective and args.replay_steps < GAIN_STEP_EDGES[-1])
+            or (args.train_depths and not 1 <= args.train_depths[0] <= args.train_depths[1])
+            or (args.train_delays and (min(args.train_delays) < 0 or len(args.train_delays) > args.max_calls
+                                      or len(set(args.train_delays)) != len(args.train_delays)))
             or not 1 <= args.depths[0] <= args.depths[1]
             or len(set(args.thresholds)) != len(args.thresholds) or any(not isfinite(x) or x < 0 for x in args.thresholds)):
         parser.error('Invalid split, depth, budget, or threshold')
@@ -566,7 +602,7 @@ def main():
             examples = []
             for case in train_cases:
                 space, query, checker, _, _ = prepare(case, index, args, device, device_graph, graph.num_labels)
-                samples = collect(case, space, query, checker, args, stream, rng)
+                samples = collect(case, space, query, checker, args, stream, rng, training=True)
                 if samples:
                     examples.append((query, samples))
                 print(f'train trace {case.key}: {len(samples)} states', flush=True)
@@ -638,6 +674,7 @@ def main():
         state = torch.load(args.evaluate_checkpoint, map_location='cpu', weights_only=True)
         if (state['graph_sha256'] != DIGEST or state.get('objective', 'seconds') != args.objective
                 or state['image_embeddings'] != (model.image is not None)
+                or state.get('fragment_check', 'enumerate') != args.fragment_check
                 or calibration.get('objective', 'seconds') != args.objective
                 or previous['splits']['test'] != protocol['splits']['test']
                 or any(previous['query_sha256'].get(name) != digest for name, digest in query_digests.items()

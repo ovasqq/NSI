@@ -63,13 +63,18 @@ class Search:
         if domains is None:
             self.metrics["domain_cuts"] += 1
             return True
-        if depth < self.args.depth:
+        if depth < self.args.depth or self.mode == "forward":
             return False
-        options = proposals(self.space, domains, self.args.proposals)
+        checks_enabled = self.mode == "manual_deep" or (
+            self.mode == "pair_joint" and self.threshold is not None
+        )
+        options = proposals(self.space, domains, self.args.proposals) if checks_enabled else []
         chosen = ()
         if self.mode == "manual_deep" and options:
             chosen = manual_fragment(self.space, domains, options)
         if self.mode in ("pair_rank", "pair_joint"):
+            if not options and len(domains[self.space.order[depth]]) == 1:
+                return False
             start = perf_counter()
             row = encode_pairs(
                 self.space,
@@ -121,6 +126,7 @@ def run(query, g, backbone, model, args, mode, threshold):
     space = search_space(query.graph, g)
     session = Search(space, backbone, model, args, mode, threshold)
     uses_pairs = mode in ("pair_rank", "pair_joint")
+    search_start = perf_counter()
     result = enumerate_space(
         space,
         session.reorder if uses_pairs else session.hook,
@@ -137,7 +143,7 @@ def run(query, g, backbone, model, args, mode, threshold):
         timed_out=result.timed_out,
         complete=result.complete,
         total_seconds=end - start,
-        search_seconds=end - start,
+        search_seconds=end - search_start,
         early_model_calls=session.hook.calls,
         early_model_seconds=session.hook.seconds,
         **session.metrics,

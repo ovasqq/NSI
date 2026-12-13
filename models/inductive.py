@@ -3,17 +3,24 @@
 Same query-state encoding as NeuGN (the `content` field still carries a G
 vertex id, or PAD/CLS), but the model interprets `content` through a
 *feature encoder* instead of an id-embedding table, and the output is a
-per-candidate bilinear score instead of a softmax over V(G). Nothing is tied
-to a specific data graph G except the (cheap, recomputable) raw features:
-label, log-degree and the neighbour-label histogram.
+per-candidate bilinear score instead of a softmax over V(G).
+
+Candidate features are all **training-free** (zero-shot: nothing is fitted per
+graph): label (embedding), log-degree, and three state-candidate signals
+computed from the search state:
+
+  * degree_ratio = logdeg(v) - logdeg(u)      (candidate vs query vertex);
+  * degree_rank  = fraction of candidates with degree <= deg(v);
+  * lookahead    = log1p(|C_M(phi(i+1))| if u -> v), the next-step branching
+                   factor (a cheap, 1-step version of the p/c "cost").
+
+No neighbour-label histogram (NLF): it is structure-dependent and its learned
+correlation does not transfer across rewired graphs. The token *content* for a
+matched vertex uses only (label, logdeg); the other three are zero there.
 
 Outputs:
-  * `forward(batch, h_q)` -> s (B, d)  : query-state vector (anchor output);
-  * `encode_vertex(vids)` -> f (…, d)  : feature embedding of G vertices;
-  * `score(s, vids)` -> (B, K)         : logit of p(has_solution) per candidate.
-
-`p̂ = sigmoid(score)`. At inference candidates are sorted by `score` (sigmoid is
-monotone), so completeness is untouched (permutation only).
+  * `forward(batch, h_q)` -> s (B, d)          : query-state vector;
+  * `score(s, vids, extra)` -> (B, K)          : per-candidate score.
 """
 
 from __future__ import annotations
@@ -27,6 +34,8 @@ from torch import nn
 from models.encoding import NUM_QVERT
 from models.neugn import QSExtractor
 from search.graph import Graph
+
+NUM_EXTRA = 4  # logdeg, degree_ratio, degree_rank, lookahead
 
 
 @dataclass
@@ -42,60 +51,40 @@ class InductiveConfig:
     feat_dim: int = 64
     token_labels: bool = True
     use_gcn: bool = True
-    use_degree: bool = True
-    use_nlf: bool = True
 
     def to_dict(self) -> dict:
         return asdict(self)
 
 
-def g_features(g: Graph, num_labels: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Raw, graph-independent features of every vertex: (labels, log-degree,
-    neighbour-label histogram normalized by degree). Recomputed on demand, so
-    no vertex-level parameters are stored."""
+def g_features(g: Graph) -> tuple[np.ndarray, np.ndarray]:
+    """Raw, graph-independent per-vertex features: (labels, log-degree).
+    Recomputed on demand, so no vertex-level parameters are stored."""
     labels = g.labels.astype(np.int64)
-    deg = g.degree.astype(np.float32)
-    logdeg = np.log1p(deg)
-    nlf = np.zeros((g.n, num_labels), dtype=np.float32)
-    for v in range(g.n):
-        counts = np.bincount(labels[g.adj[v]], minlength=num_labels)
-        nlf[v] = counts / max(float(deg[v]), 1.0)
-    return labels, logdeg, nlf
+    logdeg = np.log1p(g.degree.astype(np.float32))
+    return labels, logdeg
 
 
 class FeatureEncoder(nn.Module):
-    """Raw G-vertex features -> f(v) in R^d. Shared by the token content and
-    the candidate-scoring head, so it is the single inductive interface to G."""
+    """(label embedding, numeric features) -> f(v) in R^d."""
 
-    def __init__(self, num_labels: int, d: int, feat_dim: int = 64,
-                 use_degree: bool = True, use_nlf: bool = True):
+    def __init__(self, num_labels: int, d: int, feat_dim: int = 64):
         super().__init__()
         self.label_emb = nn.Embedding(num_labels, feat_dim)
-        self.use_degree = use_degree
-        self.nlf_proj = nn.Linear(num_labels, feat_dim) if use_nlf else None
-        in_dim = feat_dim + (1 if use_degree else 0) + (feat_dim if use_nlf else 0)
-        self.mlp = nn.Sequential(nn.Linear(in_dim, d), nn.ReLU(), nn.Linear(d, d))
+        self.mlp = nn.Sequential(nn.Linear(feat_dim + NUM_EXTRA, d), nn.ReLU(),
+                                 nn.Linear(d, d))
 
-    def forward(self, label_idx: torch.Tensor, logdeg: torch.Tensor,
-                nlf: torch.Tensor) -> torch.Tensor:
-        parts = [self.label_emb(label_idx)]
-        if self.use_degree:
-            parts.append(logdeg.unsqueeze(-1))
-        if self.nlf_proj is not None:
-            parts.append(self.nlf_proj(nlf))
-        return self.mlp(torch.cat(parts, dim=-1))
+    def forward(self, label_idx: torch.Tensor, numeric: torch.Tensor) -> torch.Tensor:
+        return self.mlp(torch.cat([self.label_emb(label_idx), numeric], dim=-1))
 
 
 class InductiveNeuGN(nn.Module):
-    def __init__(self, cfg: InductiveConfig, g_label: np.ndarray,
-                 g_logdeg: np.ndarray, g_nlf: np.ndarray):
+    def __init__(self, cfg: InductiveConfig, g_label: np.ndarray, g_logdeg: np.ndarray):
         super().__init__()
         self.cfg = cfg
         d = cfg.d
         self.num_g = int(g_label.shape[0])
         self.qs = QSExtractor(cfg) if cfg.use_gcn else None
-        self.feat = FeatureEncoder(cfg.num_labels, d, cfg.feat_dim,
-                                   cfg.use_degree, cfg.use_nlf)
+        self.feat = FeatureEncoder(cfg.num_labels, d, cfg.feat_dim)
         self.pad_vec = nn.Parameter(torch.zeros(d))
         self.cls_vec = nn.Parameter(torch.zeros(d))
         self.qvert_emb = nn.Embedding(NUM_QVERT, d)
@@ -109,13 +98,11 @@ class InductiveNeuGN(nn.Module):
             d, cfg.heads, cfg.ffn, cfg.dropout, batch_first=True, activation="gelu"
         )
         self.encoder = nn.TransformerEncoder(layer, cfg.layers, enable_nested_tensor=False)
-        # bilinear candidate head: score(s, f) = (s W) · f + b
         self.W = nn.Parameter(torch.randn(d, d) * 0.02)
         self.bias = nn.Parameter(torch.zeros(1))
 
-        self.register_buffer("g_label", torch.from_numpy(g_label))
-        self.register_buffer("g_logdeg", torch.from_numpy(g_logdeg))
-        self.register_buffer("g_nlf", torch.from_numpy(g_nlf))
+        self.register_buffer("g_label", torch.from_numpy(g_label), persistent=False)
+        self.register_buffer("g_logdeg", torch.from_numpy(g_logdeg), persistent=False)
 
     def query_vector(self, batch) -> torch.Tensor:
         b = batch["content"].shape[0]
@@ -128,13 +115,15 @@ class InductiveNeuGN(nn.Module):
         is_pad = content == self.num_g
         is_cls = content == self.num_g + 1
         vid = content.clamp(max=self.num_g - 1)
-        f = self.feat(self.g_label[vid], self.g_logdeg[vid], self.g_nlf[vid])
+        logdeg = self.g_logdeg[vid]
+        zero = torch.zeros_like(logdeg)
+        numeric = torch.stack([logdeg, zero, zero, zero], dim=-1)
+        f = self.feat(self.g_label[vid], numeric)
         f = torch.where(is_pad[..., None], self.pad_vec.expand_as(f), f)
         f = torch.where(is_cls[..., None], self.cls_vec.expand_as(f), f)
         return f
 
     def forward(self, batch, h_q: torch.Tensor | None = None) -> torch.Tensor:
-        """Query-state vector s = (B, d) at the anchor position."""
         content = batch["content"]
         b, L = content.shape
         if L + 2 > self.pos_emb.num_embeddings:
@@ -156,12 +145,10 @@ class InductiveNeuGN(nn.Module):
         x = self.encoder(x, src_key_padding_mask=~keep)
         return x[:, 1]
 
-    def encode_vertex(self, vids: torch.Tensor) -> torch.Tensor:
-        """Feature embedding f(v) for G vertex ids `vids` (any shape) -> (..., d)."""
-        return self.feat(self.g_label[vids], self.g_logdeg[vids], self.g_nlf[vids])
-
-    def score(self, s: torch.Tensor, vids: torch.Tensor) -> torch.Tensor:
-        """Logits p(has_solution) for candidate vertices `vids` (B, K) given
-        state vectors `s` (B, d)."""
-        f = self.encode_vertex(vids)
+    def score(self, s: torch.Tensor, vids: torch.Tensor, extra: torch.Tensor) -> torch.Tensor:
+        """Per-candidate score. `s` (B,d); `vids` (B,K); `extra` (B,K,3) =
+        [degree_ratio, degree_rank, lookahead]."""
+        logdeg = self.g_logdeg[vids]
+        numeric = torch.cat([logdeg.unsqueeze(-1), extra], dim=-1)  # (B,K,4)
+        f = self.feat(self.g_label[vids], numeric)  # (B,K,d)
         return torch.einsum("bd,bkd->bk", s @ self.W, f) + self.bias

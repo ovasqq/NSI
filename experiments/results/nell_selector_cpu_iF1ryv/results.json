@@ -1,0 +1,263 @@
+{
+  "weights": "experiments/results/eval.nw7SYE/results/joint_graph.pt",
+  "graph": "nell_planetoid",
+  "seed": 19,
+  "query_count": 60,
+  "test_indices": [
+    80,
+    109
+  ],
+  "first_budget_steps": 30000,
+  "budget_seconds": 1.0,
+  "query_sizes": [
+    32
+  ],
+  "first_repeats": 2,
+  "throughput_repeats": 1,
+  "controller_margin": 0.0,
+  "summary": {
+    "baseline": {
+      "outcomes_by_repeat": [
+        {
+          "sat": 55,
+          "timeout": 3,
+          "step_limit": 2
+        },
+        {
+          "sat": 55,
+          "timeout": 3,
+          "step_limit": 2
+        }
+      ],
+      "queries": 60,
+      "solved": 55,
+      "solved_by_repeat": [
+        55,
+        55
+      ],
+      "median_fms_solved": 32,
+      "median_ms": 125.77759377018083,
+      "seconds": 12.19268245701096,
+      "steps": 107095,
+      "prepare_seconds": 1.3104934971197508,
+      "state_seconds": 5.374630422011251,
+      "rank_seconds": 5.254438528005267,
+      "decision_seconds": 0.0,
+      "rank_context_seconds": 0.0,
+      "cut_empty": 53632.5,
+      "direct_cuts": 53632.5,
+      "rank_calls": 14604.5
+    },
+    "heuristic": {
+      "outcomes_by_repeat": [
+        {
+          "sat": 56,
+          "timeout": 4
+        },
+        {
+          "sat": 56,
+          "timeout": 4
+        }
+      ],
+      "queries": 60,
+      "solved": 56,
+      "solved_by_repeat": [
+        56,
+        56
+      ],
+      "median_fms_solved": 32.0,
+      "median_ms": 152.9112602584064,
+      "seconds": 13.788378626835765,
+      "steps": 40541,
+      "prepare_seconds": 1.3104934971197508,
+      "state_seconds": 3.4837412404012866,
+      "rank_seconds": 5.002895613608416,
+      "decision_seconds": 2.5943827579612844,
+      "rank_context_seconds": 0.0,
+      "check_seconds": 1.2252237381180748,
+      "check_subset_size_3": 31507.5,
+      "check_triple": 31507.5,
+      "closed_immediate": 22145.5,
+      "cut_empty": 9024.0,
+      "direct_cuts": 31169.5,
+      "proved_subset_size_3": 22145.5,
+      "proved_triple": 22145.5,
+      "rank_calls": 9265.0,
+      "unknown_triple": 229.0
+    },
+    "learned_controller": {
+      "outcomes_by_repeat": [
+        {
+          "sat": 56,
+          "timeout": 4
+        },
+        {
+          "sat": 56,
+          "timeout": 4
+        }
+      ],
+      "queries": 60,
+      "solved": 56,
+      "solved_by_repeat": [
+        56,
+        56
+      ],
+      "median_fms_solved": 32.0,
+      "median_ms": 135.12992746836971,
+      "seconds": 12.671260685834568,
+      "steps": 43196,
+      "prepare_seconds": 1.3104934971197508,
+      "state_seconds": 5.1860888645169325,
+      "rank_seconds": 4.952844300976722,
+      "decision_seconds": 0.909892989002401,
+      "rank_context_seconds": 0.0,
+      "backjumps": 443.0,
+      "cache_hall_cuts": 548.0,
+      "cache_seconds": 0.11430202427436598,
+      "check_arc": 137.0,
+      "check_both": 538.0,
+      "check_lad": 48.0,
+      "check_matching": 19.0,
+      "check_seconds": 0.034217697830172256,
+      "closed_backjump": 443.0,
+      "closed_immediate": 467.0,
+      "closure_depth_backjump": 7068.0,
+      "closure_depth_immediate": 7800.0,
+      "closure_steps_backjump": 459.0,
+      "cut_empty": 25435.5,
+      "cut_matching": 467.0,
+      "decisions": 17540.5,
+      "direct_cuts": 26450.5,
+      "levels_jumped": 1.0,
+      "proved_both": 458.0,
+      "proved_matching": 9.0,
+      "rank_calls": 4233.5,
+      "seconds_arc": 0.001160965592134744,
+      "seconds_both": 0.0320683557074517,
+      "seconds_lad": 0.00034331250935792923,
+      "seconds_matching": 0.0006450640212278813,
+      "skips": 16798.5
+    }
+  },
+  "paired": {
+    "heuristic": {
+      "common": 55,
+      "only_mode": [
+        [
+          32,
+          "dense",
+          101
+        ]
+      ],
+      "only_reference": [],
+      "neither": 4,
+      "common_mode_seconds": 8.851602834271034,
+      "common_reference_seconds": 8.195848581497557,
+      "neither_mode_seconds": 4.099986646557227,
+      "neither_reference_seconds": 3.740971563034691,
+      "median_paired_delta_ms": 14.511082525132224,
+      "common_mode_fms_median": 32,
+      "common_reference_fms_median": 32,
+      "median_paired_fms_delta": 0
+    },
+    "learned_controller": {
+      "common": 55,
+      "only_mode": [
+        [
+          32,
+          "dense",
+          101
+        ]
+      ],
+      "only_reference": [],
+      "neither": 4,
+      "common_mode_seconds": 8.608933394338237,
+      "common_reference_seconds": 8.195848581497557,
+      "neither_mode_seconds": 4.001387666998198,
+      "neither_reference_seconds": 3.740971563034691,
+      "median_paired_delta_ms": 1.8556660506874323,
+      "common_mode_fms_median": 32,
+      "common_reference_fms_median": 32,
+      "median_paired_fms_delta": 0
+    }
+  },
+  "throughput": {
+    "baseline": {
+      "matches": 40512268,
+      "runs": 60,
+      "found_first": 55,
+      "matches_per_budget_second": 675204.4666666667,
+      "matches_per_elapsed_second": 675089.4296003247
+    },
+    "heuristic": {
+      "matches": 40154439,
+      "runs": 60,
+      "found_first": 55,
+      "matches_per_budget_second": 669240.65,
+      "matches_per_elapsed_second": 467652.409594568
+    },
+    "learned_controller": {
+      "matches": 43076149,
+      "runs": 60,
+      "found_first": 56,
+      "matches_per_budget_second": 717935.8166666667,
+      "matches_per_elapsed_second": 717746.0481708585
+    }
+  },
+  "throughput_remeasurement": {
+    "query": [
+      32,
+      "sparse",
+      98
+    ],
+    "raw_heuristic_seconds": 26.721651749976445,
+    "adjusted": {
+      "baseline": {
+        "matches": 40489130,
+        "matches_per_budget_second": 674818.8333333334
+      },
+      "heuristic": {
+        "matches": 40620761,
+        "matches_per_budget_second": 677012.6833333333
+      },
+      "learned_controller": {
+        "matches": 43017913,
+        "matches_per_budget_second": 716965.2166666667
+      }
+    },
+    "paired_positive_examples": [
+      {
+        "mode": "heuristic",
+        "query": [
+          32,
+          "dense",
+          90
+        ],
+        "first_ms": [
+          294.5,
+          63.6
+        ],
+        "matches": [
+          520064,
+          682078
+        ]
+      },
+      {
+        "mode": "heuristic",
+        "query": [
+          32,
+          "sparse",
+          95
+        ],
+        "first_ms": [
+          321.2,
+          158.0
+        ],
+        "matches": [
+          557574,
+          635208
+        ]
+      }
+    ]
+  }
+}

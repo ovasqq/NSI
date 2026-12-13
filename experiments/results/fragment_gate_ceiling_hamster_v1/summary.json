@@ -1,0 +1,81 @@
+{
+  "all": {
+    "queries": 48,
+    "solved": 42,
+    "eligible": 29411,
+    "skipped": 13232,
+    "skipped_checks_seconds": 0.787309174,
+    "switch_seconds": 6.764898957015248,
+    "perfect_gate_seconds": 5.992300920028356,
+    "paired_median_delta_ms": 0.6857914995634928
+  },
+  "groups": {
+    "24_dense": {
+      "queries": 12,
+      "solved": 12,
+      "eligible": 860,
+      "skipped": 777,
+      "skipped_checks_seconds": 0.04563109,
+      "switch_seconds": 0.4441788340045605,
+      "perfect_gate_seconds": 0.3973746679985197,
+      "paired_median_delta_ms": 0.7206459995359182
+    },
+    "24_sparse": {
+      "queries": 12,
+      "solved": 11,
+      "eligible": 9371,
+      "skipped": 144,
+      "skipped_checks_seconds": 0.004615747,
+      "switch_seconds": 1.8202495819859905,
+      "perfect_gate_seconds": 1.791389625024749,
+      "paired_median_delta_ms": 0.38637449324596673
+    },
+    "32_dense": {
+      "queries": 12,
+      "solved": 8,
+      "eligible": 9545,
+      "skipped": 5388,
+      "skipped_checks_seconds": 0.465352567,
+      "switch_seconds": 3.8019295830163173,
+      "perfect_gate_seconds": 3.359668044024147,
+      "paired_median_delta_ms": 2.928020498075057
+    },
+    "32_sparse": {
+      "queries": 12,
+      "solved": 11,
+      "eligible": 9635,
+      "skipped": 6923,
+      "skipped_checks_seconds": 0.27170977,
+      "switch_seconds": 0.6985409580083797,
+      "perfect_gate_seconds": 0.4438685829809401,
+      "paired_median_delta_ms": 1.1657085051410832
+    }
+  },
+  "protocol": {
+    "checkpoint": "checkpoints/hamster/paper/model.pt",
+    "query_dir": "data/queries/hamster",
+    "output": "experiments/results/fragment_gate_ceiling_hamster_v1",
+    "graph": "hamster",
+    "device": "cpu",
+    "sizes": [
+      24,
+      32
+    ],
+    "offset": 120,
+    "queries": 12,
+    "seed": 19,
+    "depth": 10,
+    "budget": 10000,
+    "samples": 48,
+    "threshold": 256,
+    "proposals": 12,
+    "fragment_budget": 256,
+    "branch_budget": 2000,
+    "repeats": 3,
+    "query_repeats": 3,
+    "branch_seconds": 0.05,
+    "min_gain_us": 5.0,
+    "gate_only": true,
+    "checkpoint_sha256": "98d52e1825e34eb2f4fdf02bfe1e02b815c3cc6714cd0a6b26a3f31ad6b126c6"
+  }
+}

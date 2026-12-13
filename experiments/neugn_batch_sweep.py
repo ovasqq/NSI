@@ -128,7 +128,8 @@ def main():
     if (cfg["num_g"], cfg["num_labels"]) != (graph.n, int(graph.labels.max())+1):
         p.error("checkpoint graph vocabulary does not match")
     saved = ckpt["args"]
-    stream = TrainingStream(graph, saved["seed"], completed, saved["min_size"], saved["max_size"])
+    stream = TrainingStream(graph, saved["seed"], completed, saved["min_size"], saved["max_size"],
+                            paper_input=cfg.get("input_variant") == "paper")
     if not len(stream.starts):
         p.error("graph has no eligible training examples")
     del ckpt

@@ -89,7 +89,7 @@ def banks(graph, args):
          positives='FULL proves UNSAT and saves >=128 DFS steps or >=16 NeuGN calls'))
 
 
-def masked_examples(entries, num_g, rng, masks=1):
+def masked_examples(entries, num_g, rng, masks=1, *, paper_input=False):
     examples = []
     for query in entries:
         sequence = euler_sequence(query.graph)
@@ -100,7 +100,7 @@ def masked_examples(entries, num_g, rng, masks=1):
         for _ in range(masks):
             start = int(rng.integers(len(cycle)))
             rotated = cycle[start:] + cycle[:start] + [cycle[start]]
-            encoded = encode_query(query.graph, rotated)
+            encoded = encode_query(query.graph, rotated, paper_input=paper_input)
             n = query.graph.n
             k = int(rng.integers(1, n+1))
             hidden = rng.choice(n, k, replace=False)
@@ -183,7 +183,8 @@ def finetune(graph, args):
         queries, _ = load_query_set(bank_dir/f'{name}.json')
         seen.update(key for query in queries for key in query_keys(query))
     entries, _ = load_query_set(bank_dir/'rank_validation.json')
-    validation = masked_examples(entries, graph.n, np.random.default_rng(args.seed), masks=4)
+    validation = masked_examples(entries, graph.n, np.random.default_rng(args.seed), masks=4,
+                                 paper_input=model.cfg.paper_input)
     validation_batch = min(16, args.rank_batch)
     model.eval()
     initial_loss = masked_loss(model, validation, validation_batch, args.device)
@@ -206,7 +207,8 @@ def finetune(graph, args):
             digest = bank(graph, bank_dir, name, RANK_SIZES, args.rank_train_queries,
                           manifest['rank_train_seed_base']+offset-1, model.cfg.max_len, seen)
             entries, _ = load_query_set(bank_dir/f'{name}.json')
-            examples = masked_examples(entries, graph.n, rng, args.rank_masks)
+            examples = masked_examples(entries, graph.n, rng, args.rank_masks,
+                                       paper_input=model.cfg.paper_input)
             model.train()
             size = pick_batch(model, optimizer, examples, args)
             scores = [train_step(model, optimizer, batch, args.device) for batch in batches(examples, size, rng)]

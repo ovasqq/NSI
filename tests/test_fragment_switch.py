@@ -197,3 +197,10 @@ def test_zero_delay_observes_branch_before_ranking():
                              late_depth=1, late_steps=0, max_steps=2)
     assert result.steps == 2 and not result.complete
     assert events == [("rank", 0), ("observe", 1, 1), ("rank", 1), ("finish", 1, 1, False)]
+
+
+def test_support_order_prefers_balanced_support_and_preserves_ties():
+    graph = Graph.from_edges(8, [(0, 4), (0, 5), (0, 6),
+                                 (1, 4), (1, 7), (2, 5), (2, 7)], [0]*8)
+    domains = [{4, 5, 6}, {7}]
+    assert switch.support_order(graph, domains, [0, 2, 1]) == [2, 1, 0]

@@ -1,0 +1,312 @@
+{
+  "index_seconds": 1.5008650829840917,
+  "params": {
+    "query_dir": "/Users/ovasqq/subgraph_isomorphism/experiments/results/dblp_overnight_h75fR7GG/queries",
+    "out": "/Users/ovasqq/subgraph_isomorphism/experiments/results/dblp_overnight_h75fR7GG/size24",
+    "sizes": [
+      24
+    ],
+    "include_setup": true,
+    "queries": 100,
+    "train_queries": 24,
+    "validation_queries": 8,
+    "test_offset": 32,
+    "seed": 19,
+    "epochs": 6,
+    "graph": "dblp_proxy15",
+    "test_query_dir": null,
+    "device": "cpu",
+    "depth": 16,
+    "seconds": 1.0,
+    "progress": true,
+    "fragment_budget": 4096,
+    "samples": 2,
+    "negatives": 4,
+    "step_value_us": 10.0,
+    "budget": null
+  },
+  "phases": {
+    "enumeration": {
+      "gql": {
+        "matches": 113227807,
+        "runs": 200,
+        "found_first": 183,
+        "matches_per_budget_second": 566139.035,
+        "matches_per_elapsed_second": 566124.7176179623,
+        "median_first_match_seconds_with_setup": 0.014397667982848361
+      },
+      "dynamic": {
+        "matches": 555869221,
+        "runs": 200,
+        "found_first": 200,
+        "matches_per_budget_second": 2779346.105,
+        "matches_per_elapsed_second": 2778348.013117646,
+        "median_first_match_seconds_with_setup": 0.01649695799278561
+      },
+      "dynamic_arc": {
+        "matches": 465565333,
+        "runs": 200,
+        "found_first": 200,
+        "matches_per_budget_second": 2327826.665,
+        "matches_per_elapsed_second": 2327745.877632695,
+        "median_first_match_seconds_with_setup": 0.11326054147502873
+      },
+      "structural_mlp": {
+        "matches": 36997460,
+        "runs": 200,
+        "found_first": 189,
+        "matches_per_budget_second": 184987.3,
+        "matches_per_elapsed_second": 184980.8629712766,
+        "median_first_match_seconds_with_setup": 0.020603249984560534
+      },
+      "structural_mlp_triple": {
+        "matches": 30263481,
+        "runs": 200,
+        "found_first": 178,
+        "matches_per_budget_second": 151317.405,
+        "matches_per_elapsed_second": 151193.66026292345,
+        "median_first_match_seconds_with_setup": 0.035640230009448715
+      },
+      "dynamic_fallback": {
+        "matches": 556054405,
+        "runs": 200,
+        "found_first": 200,
+        "matches_per_budget_second": 2780272.025,
+        "matches_per_elapsed_second": 2779251.112269063,
+        "median_first_match_seconds_with_setup": 0.016529354499652982
+      }
+    },
+    "end_to_end": {
+      "gql": {
+        "matches": 112257934,
+        "runs": 200,
+        "found_first": 183,
+        "matches_per_budget_second": 561289.67,
+        "matches_per_elapsed_second": 561275.2404722049,
+        "median_first_match_seconds_with_setup": 0.006464376026997343
+      },
+      "dynamic": {
+        "matches": 553508002,
+        "runs": 200,
+        "found_first": 200,
+        "matches_per_budget_second": 2767540.01,
+        "matches_per_elapsed_second": 2766545.904324452,
+        "median_first_match_seconds_with_setup": 0.008508062499458902
+      },
+      "dynamic_arc": {
+        "matches": 464267492,
+        "runs": 200,
+        "found_first": 200,
+        "matches_per_budget_second": 2321337.46,
+        "matches_per_elapsed_second": 2321255.7339289244,
+        "median_first_match_seconds_with_setup": 0.10507939649687614
+      },
+      "structural_mlp": {
+        "matches": 36787052,
+        "runs": 200,
+        "found_first": 189,
+        "matches_per_budget_second": 183935.26,
+        "matches_per_elapsed_second": 183929.8210821529,
+        "median_first_match_seconds_with_setup": 0.01248174998909235
+      },
+      "structural_mlp_triple": {
+        "matches": 30088800,
+        "runs": 200,
+        "found_first": 178,
+        "matches_per_budget_second": 150444.0,
+        "matches_per_elapsed_second": 150419.88152748186,
+        "median_first_match_seconds_with_setup": 0.02799604150641244
+      },
+      "dynamic_fallback": {
+        "matches": 553324981,
+        "runs": 200,
+        "found_first": 200,
+        "matches_per_budget_second": 2766624.905,
+        "matches_per_elapsed_second": 2765630.417116921,
+        "median_first_match_seconds_with_setup": 0.008485977989039384
+      }
+    }
+  },
+  "by_group": {
+    "enumeration": {
+      "24_dense": {
+        "gql": {
+          "matches": 59002385,
+          "runs": 100,
+          "found_first": 90,
+          "matches_per_budget_second": 590023.85,
+          "matches_per_elapsed_second": 590009.9739916937
+        },
+        "dynamic": {
+          "matches": 286738602,
+          "runs": 100,
+          "found_first": 100,
+          "matches_per_budget_second": 2867386.02,
+          "matches_per_elapsed_second": 2866517.8272230253
+        },
+        "dynamic_arc": {
+          "matches": 238154282,
+          "runs": 100,
+          "found_first": 100,
+          "matches_per_budget_second": 2381542.82,
+          "matches_per_elapsed_second": 2381477.9257017546
+        },
+        "structural_mlp": {
+          "matches": 17967310,
+          "runs": 100,
+          "found_first": 91,
+          "matches_per_budget_second": 179673.1,
+          "matches_per_elapsed_second": 179666.0590327558
+        },
+        "structural_mlp_triple": {
+          "matches": 15256513,
+          "runs": 100,
+          "found_first": 88,
+          "matches_per_budget_second": 152565.13,
+          "matches_per_elapsed_second": 152547.53865861084
+        },
+        "dynamic_fallback": {
+          "matches": 287110078,
+          "runs": 100,
+          "found_first": 100,
+          "matches_per_budget_second": 2871100.78,
+          "matches_per_elapsed_second": 2870229.64248974
+        }
+      },
+      "24_sparse": {
+        "gql": {
+          "matches": 54225422,
+          "runs": 100,
+          "found_first": 93,
+          "matches_per_budget_second": 542254.22,
+          "matches_per_elapsed_second": 542239.5458862609
+        },
+        "dynamic": {
+          "matches": 269130619,
+          "runs": 100,
+          "found_first": 100,
+          "matches_per_budget_second": 2691306.19,
+          "matches_per_elapsed_second": 2690188.1343826796
+        },
+        "dynamic_arc": {
+          "matches": 227411051,
+          "runs": 100,
+          "found_first": 100,
+          "matches_per_budget_second": 2274110.51,
+          "matches_per_elapsed_second": 2274014.630854729
+        },
+        "structural_mlp": {
+          "matches": 19030150,
+          "runs": 100,
+          "found_first": 98,
+          "matches_per_budget_second": 190301.5,
+          "matches_per_elapsed_second": 190295.71358128614
+        },
+        "structural_mlp_triple": {
+          "matches": 15006968,
+          "runs": 100,
+          "found_first": 90,
+          "matches_per_budget_second": 150069.68,
+          "matches_per_elapsed_second": 149841.6828926367
+        },
+        "dynamic_fallback": {
+          "matches": 268944327,
+          "runs": 100,
+          "found_first": 100,
+          "matches_per_budget_second": 2689443.27,
+          "matches_per_elapsed_second": 2688284.1905983337
+        }
+      }
+    },
+    "end_to_end": {
+      "24_dense": {
+        "gql": {
+          "matches": 58507727,
+          "runs": 100,
+          "found_first": 90,
+          "matches_per_budget_second": 585077.27,
+          "matches_per_elapsed_second": 585062.9896530383
+        },
+        "dynamic": {
+          "matches": 285821756,
+          "runs": 100,
+          "found_first": 100,
+          "matches_per_budget_second": 2858217.56,
+          "matches_per_elapsed_second": 2857351.136444
+        },
+        "dynamic_arc": {
+          "matches": 237359152,
+          "runs": 100,
+          "found_first": 100,
+          "matches_per_budget_second": 2373591.52,
+          "matches_per_elapsed_second": 2373525.7189638685
+        },
+        "structural_mlp": {
+          "matches": 17751680,
+          "runs": 100,
+          "found_first": 91,
+          "matches_per_budget_second": 177516.8,
+          "matches_per_elapsed_second": 177511.59553246357
+        },
+        "structural_mlp_triple": {
+          "matches": 15143022,
+          "runs": 100,
+          "found_first": 88,
+          "matches_per_budget_second": 151430.22,
+          "matches_per_elapsed_second": 151409.30989146774
+        },
+        "dynamic_fallback": {
+          "matches": 285472471,
+          "runs": 100,
+          "found_first": 100,
+          "matches_per_budget_second": 2854724.71,
+          "matches_per_elapsed_second": 2853858.875445387
+        }
+      },
+      "24_sparse": {
+        "gql": {
+          "matches": 53750207,
+          "runs": 100,
+          "found_first": 93,
+          "matches_per_budget_second": 537502.07,
+          "matches_per_elapsed_second": 537487.5531496875
+        },
+        "dynamic": {
+          "matches": 267686246,
+          "runs": 100,
+          "found_first": 100,
+          "matches_per_budget_second": 2676862.46,
+          "matches_per_elapsed_second": 2675750.857201323
+        },
+        "dynamic_arc": {
+          "matches": 226908340,
+          "runs": 100,
+          "found_first": 100,
+          "matches_per_budget_second": 2269083.4,
+          "matches_per_elapsed_second": 2268986.531320265
+        },
+        "structural_mlp": {
+          "matches": 19035372,
+          "runs": 100,
+          "found_first": 98,
+          "matches_per_budget_second": 190353.72,
+          "matches_per_elapsed_second": 190348.0434024668
+        },
+        "structural_mlp_triple": {
+          "matches": 14945778,
+          "runs": 100,
+          "found_first": 90,
+          "matches_per_budget_second": 149457.78,
+          "matches_per_elapsed_second": 149430.49716088257
+        },
+        "dynamic_fallback": {
+          "matches": 267852510,
+          "runs": 100,
+          "found_first": 100,
+          "matches_per_budget_second": 2678525.1,
+          "matches_per_elapsed_second": 2677411.871073796
+        }
+      }
+    }
+  }
+}

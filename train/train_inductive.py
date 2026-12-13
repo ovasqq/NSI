@@ -60,14 +60,33 @@ def save_checkpoint(path: Path, model, opt, sched, epoch: int, args) -> None:
 def load_model(path: Path, g, device="cpu") -> InductiveNeuGN:
     ck = torch.load(path, map_location=device, weights_only=False)
     cfg = InductiveConfig(**ck["config"])
-    model = InductiveNeuGN(cfg, *g_features(g, cfg.num_labels))
-    model.load_state_dict(ck["model"])
+    model = InductiveNeuGN(cfg, *g_features(g))
+    sd = {k: v for k, v in ck["model"].items() if k not in ("g_label", "g_logdeg")}
+    model.load_state_dict(sd)
     return model.to(device).eval()
 
 
+def _candidate_extra(g, space, order, i, u, mapping, cands):
+    """(K, 3) = [degree_ratio, degree_rank, log1p(lookahead)] for this state."""
+    import numpy as np
+    logdeg = np.log1p(g.degree.astype(np.float32))
+    extra = np.zeros((len(cands), 3), dtype=np.float32)
+    if not cands:
+        return extra
+    ld = logdeg[cands]
+    extra[:, 0] = ld - np.log1p(space.q.degree[u])
+    extra[:, 1] = (ld[None, :] <= ld[:, None]).mean(axis=1)
+    if i + 1 < len(order):
+        used = {x for x in mapping if x >= 0}
+        for k, v in enumerate(cands):
+            m2 = list(mapping); m2[u] = v
+            extra[k, 2] = np.log1p(len(space.local_candidates(i + 1, m2, used | {v})))
+    return extra
+
+
 def make_examples(g, rng: np.random.Generator, min_size, max_size,
-                  label_depth, budget) -> list[tuple[dict, list[tuple[int, int]]]]:
-    """One random-walk query -> list of (encoded state, [(candidate, num_matches)])."""
+                  label_depth, budget):
+    """One random-walk query -> list of (encoded state, extra (K,3), [(candidate, num_matches)])."""
     size = int(rng.integers(min_size, max_size + 1))
     start = int(rng.integers(g.n))
     walk = random_walk_vertices(g, start, size, rng)
@@ -78,19 +97,25 @@ def make_examples(g, rng: np.random.Generator, min_size, max_size,
     if any(len(c) == 0 for c in cand):
         return []
     order = gql_order(q, cand)
-    labels, _, complete = label_subtrees(SearchSpace(q, g, cand, order), label_depth, budget)
+    space = SearchSpace(q, g, cand, order)
+    labels, _, complete = label_subtrees(space, label_depth, budget)
     if not complete:
         return []
     cand_count = [len(c) for c in cand]
     qenc = encode_query(q, euler_sequence(q), cand_count)
-    out: list[tuple[dict, list[tuple[int, int]]]] = []
+    out = []
     for key, cand_list in labels.items():
+        if not cand_list:
+            continue
         i = len(key)
         mapping = [-1] * q.n
         for j in range(i):
             mapping[order[j]] = key[j]
-        state = encode_state(qenc, mapping, order[i], 0, g.n)
-        out.append((state, [(v, int(matches)) for v, _, _, matches in cand_list]))
+        u = order[i]
+        state = encode_state(qenc, mapping, u, 0, g.n)
+        extra = _candidate_extra(g, space, order, i, u, mapping,
+                                 [v for v, _, _, _ in cand_list])
+        out.append((state, extra, [(v, int(matches)) for v, _, _, matches in cand_list]))
     return out
 
 
@@ -117,9 +142,10 @@ class LabeledDataset(IterableDataset):
     """Yields (encoded state, [(candidate, num_matches)]) from a saved labeled
     set (see train/training_data.py). No enumeration at train time."""
 
-    def __init__(self, path, num_g: int):
+    def __init__(self, path, g):
         self.data = load_labeled_set(path)
-        self.num_g = num_g
+        self.g = g
+        self.num_g = g.n
         self.queries = self.data["queries"]
 
     def __iter__(self):
@@ -129,33 +155,40 @@ class LabeledDataset(IterableDataset):
             for i in rng.permutation(len(self.queries)).tolist():
                 qd = self.queries[i]
                 q = Graph.from_edges(len(qd["labels"]), qd["edges"], qd["labels"])
+                cand = nlf_filter(q, self.g)
+                order = qd["order"]
+                space = SearchSpace(q, self.g, cand, order)
                 cand_count = np.asarray(qd["cand_count"], dtype=np.float32)
                 qenc = encode_query(q, euler_sequence(q), cand_count)
-                order = qd["order"]
                 for st in qd["states"]:
                     mapping = [-1] * q.n
                     for j, img in enumerate(st["key"]):
                         mapping[order[j]] = img
-                    state = encode_state(qenc, mapping, st["target"], 0, self.num_g)
-                    cands = [(v, m) for v, m in st["candidates"]]
+                    u = st["target"]
+                    state = encode_state(qenc, mapping, u, 0, self.num_g)
+                    cands = [v for v, m in st["candidates"]]
                     if cands:
-                        yield state, cands
+                        extra = _candidate_extra(self.g, space, order, len(st["key"]), u,
+                                                 mapping, cands)
+                        yield state, extra, [(v, m) for v, m in st["candidates"]]
             epoch += 1
 
 
-def collate_inductive(items: list[tuple[dict, list[tuple[int, int]]]]):
-    batch = collate([s for s, _ in items])
+def collate_inductive(items):
+    batch = collate([s for s, _, _ in items])
     b = len(items)
-    K = max(len(cs) for _, cs in items)
+    K = max(len(cs) for _, _, cs in items)
     cand = torch.zeros(b, K, dtype=torch.long)
+    extra = torch.zeros(b, K, 3)
     target = torch.zeros(b, K)  # log(1 + num_matches) regression target
     mask = torch.zeros(b, K, dtype=torch.bool)
-    for i, (_, cs) in enumerate(items):
+    for i, (_, ex, cs) in enumerate(items):
         for j, (v, matches) in enumerate(cs):
             cand[i, j] = v
+            extra[i, j] = torch.from_numpy(ex[j])
             target[i, j] = float(np.log1p(matches))
             mask[i, j] = True
-    batch["cand"], batch["cand_mask"], batch["target"] = cand, mask, target
+    batch["cand"], batch["extra"], batch["cand_mask"], batch["target"] = cand, extra, mask, target
     return batch
 
 
@@ -177,8 +210,6 @@ def main() -> None:
     ap.add_argument("--dropout", type=float, default=0.1)
     ap.add_argument("--no-token-labels", action="store_true")
     ap.add_argument("--no-gcn", action="store_true")
-    ap.add_argument("--no-degree", action="store_true")
-    ap.add_argument("--no-nlf", action="store_true")
     ap.add_argument("--min-size", type=int, default=5)
     ap.add_argument("--max-size", type=int, default=15)
     ap.add_argument("--label-depth", type=int, default=3)
@@ -199,9 +230,9 @@ def main() -> None:
         num_labels=num_labels, d=args.d, layers=args.layers, heads=args.heads,
         ffn=args.ffn, gcn_layers=args.gcn_layers, feat_dim=args.feat_dim,
         dropout=args.dropout, token_labels=not args.no_token_labels,
-        use_gcn=not args.no_gcn, use_degree=not args.no_degree, use_nlf=not args.no_nlf,
+        use_gcn=not args.no_gcn,
     )
-    model = InductiveNeuGN(cfg, *g_features(g, num_labels)).to(device)
+    model = InductiveNeuGN(cfg, *g_features(g)).to(device)
     opt = torch.optim.Adam(model.parameters(), lr=args.lr)
     sched = torch.optim.lr_scheduler.ExponentialLR(opt, gamma=args.gamma)
 
@@ -210,7 +241,7 @@ def main() -> None:
     (run_dir / "config.json").write_text(json.dumps(dict(model=cfg.to_dict(), args=vars(args)), indent=1))
 
     if args.data_file:
-        stream = LabeledDataset(args.data_file, g.n)
+        stream = LabeledDataset(args.data_file, g)
         workers = 0
     else:
         stream = InductiveStream(g, args.seed, args.min_size, args.max_size,
@@ -230,7 +261,7 @@ def main() -> None:
             for _ in range(args.steps_per_epoch):
                 batch = {k: v.to(device) for k, v in next(batches).items()}
                 s = model(batch)
-                scores = model.score(s, batch["cand"])
+                scores = model.score(s, batch["cand"], batch["extra"])
                 m = batch["cand_mask"]
                 target = batch["target"][m]  # log(1 + num_matches)
                 loss = F.mse_loss(scores[m], target)

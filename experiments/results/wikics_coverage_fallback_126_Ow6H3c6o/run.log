@@ -1,0 +1,28 @@
+Traceback (most recent call last):
+  File "/Library/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py", line 1748, in _check_help
+    formatter._expand_help(action)
+    ~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py", line 676, in _expand_help
+    return help_string % params
+           ~~~~~~~~~~~~^~~~~~~~
+TypeError: must be real number, not dict
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/Users/ovasqq/subgraph_isomorphism/experiments/coverage_portfolio.py", line 210, in <module>
+    main()
+    ~~~~^^
+  File "/Users/ovasqq/subgraph_isomorphism/experiments/coverage_portfolio.py", line 125, in main
+    parser.add_argument("--dynamic-graph-fallback", action="store_true",
+    ~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                        help="Evaluate the fixed dynamic-to-structural schedule with a 20% first phase.")
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py", line 1562, in add_argument
+    self._check_help(action)
+    ~~~~~~~~~~~~~~~~^^^^^^^^
+  File "/Library/Frameworks/Python.framework/Versions/3.14/lib/python3.14/argparse.py", line 1750, in _check_help
+    raise ValueError('badly formed help string') from exc
+ValueError: badly formed help string

@@ -252,3 +252,33 @@ def test_vectorized_loss_matches_mean_of_individual_losses():
     actual.backward()
     assert torch.isfinite(ranks.grad).all()
     assert torch.isfinite(scores.grad).all()
+
+
+def test_inference_preserves_learned_additive_relation_bias():
+    _, row = example()
+    torch.manual_seed(1)
+    backbone = NeuGN(NeuGNConfig(5, 1, d=8, heads=2, ffn=16, layers=2))
+    model = PairTransformer(backbone).eval()
+    with torch.no_grad():
+        model.relations.normal_()
+        model.belongs.normal_()
+    tokens, bias, p, n, owners = model.prepare(row)
+    output = model.neugn.encoder(tokens[None], mask=bias, is_causal=False)[0]
+    with torch.inference_mode():
+        ranks, scores = model(row)
+    torch.testing.assert_close(ranks, model.neugn.out(output[1]))
+    torch.testing.assert_close(scores, model.fragment_scores(row, output, p, n, owners))
+
+
+def test_forward_and_rank_only_skip_unused_work(monkeypatch):
+    space, _ = example()
+    backbone = NeuGN(NeuGNConfig(5, 1, d=8, heads=2, ffn=16, layers=1)).eval()
+    args = SimpleNamespace(depth=1, device="cpu", candidates=2, max_pairs=6)
+    def unexpected(*args):
+        raise AssertionError("unused fragment proposals or ranking")
+    monkeypatch.setattr("experiments.pair_search.proposals", unexpected)
+    for mode in ("forward", "pair_rank", "pair_joint"):
+        session = Search(space, backbone, unexpected, args, mode, None)
+        # Fix a valid prefix for which the last vertex has just one image.
+        assert not session.check(3, [3, 2, 1, -1], {3, 2, 1})
+        assert session.metrics["transformer_calls"] == 0

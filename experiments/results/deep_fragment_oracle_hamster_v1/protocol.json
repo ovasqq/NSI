@@ -1,0 +1,23 @@
+{
+ "graph": "hamster",
+ "checkpoint": "checkpoints/hamster/paper/model.pt",
+ "output": "experiments/results/deep_fragment_oracle_hamster_v1",
+ "device": "cpu",
+ "sizes": [
+  16,
+  24,
+  32
+ ],
+ "pair_latency": true,
+ "depth": 10,
+ "budget": 10000,
+ "samples": 48,
+ "proposals": 12,
+ "fragment_budget": 256,
+ "seed": 0,
+ "train_queries": 100,
+ "validation_queries": 20,
+ "test_queries": 80,
+ "checkpoint_digest": "98d52e1825e34eb2f4fdf02bfe1e02b815c3cc6714cd0a6b26a3f31ad6b126c6",
+ "torch_version": "2.14.1"
+}

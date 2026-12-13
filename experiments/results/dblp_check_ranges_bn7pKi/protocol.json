@@ -1,0 +1,42 @@
+{
+  "graph": "dblp_proxy15",
+  "query_dir": "experiments/results/dblp_overnight_h75fR7GG/queries",
+  "out": "experiments/results/dblp_check_ranges_bn7pKi",
+  "sizes": [
+    32
+  ],
+  "actions": [
+    "edge",
+    "forest",
+    "arc",
+    "matching",
+    "both",
+    "lad",
+    "lad_alt",
+    "triangle_join",
+    "fragment",
+    "fragment_alt",
+    "star",
+    "injective_star",
+    "triangle",
+    "triple",
+    "subset",
+    "cascade"
+  ],
+  "online_actions": [
+    "skip",
+    "arc",
+    "cascade"
+  ],
+  "fragment_device": "cpu",
+  "seconds": 1.0,
+  "replay_seconds": 0.12,
+  "queries": 32,
+  "offset": 40,
+  "samples": 2,
+  "steps": 30000,
+  "replay_steps": 10000,
+  "fragment_budget": 256,
+  "work_budget": 4096,
+  "seed": 19
+}

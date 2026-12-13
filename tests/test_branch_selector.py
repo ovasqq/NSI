@@ -47,6 +47,41 @@ def test_resume_cursor_and_cut_the_active_ancestor():
     assert describe_replay(replay, False, .01)['saved_seconds'] == -.01
 
 
+def test_training_probes_can_sample_entry_and_later_cursor_in_one_search():
+    space = example([(0, 1), (1, 2), (2, 3), (3, 0)])
+    probes = []
+    result = search(space, seconds=5, step_limit=1000, depths=(1, 1), max_probes=2,
+                    probe_delays=(0, 1), policy=probes.append)
+    assert result['outcome'] == 'unsat'
+    assert [(probe.probe_delay, probe.branch_steps) for probe in probes] == [(0, 0), (1, 1)]
+    assert [search(space, seconds=5, step_limit=1000, continuation=p.continuation)['steps']
+            for p in probes] == [2, 1]
+
+
+def test_probe_filter_preserves_dfs_and_observes_unmaterialized_frames():
+    space = example([(0, 1), (1, 2), (2, 3), (3, 0)])
+    options = dict(seconds=5, step_limit=1000, depths=(1, 1), max_probes=20, probe_delays=(0, 1))
+    all_probes, visits = [], []
+    full = search(space, **options, policy=all_probes.append)
+    sampled = search(space, **options, policy=lambda _: pytest.fail('Filtered probe was materialized'),
+                     probe_filter=lambda delay, depth: visits.append((delay, depth)))
+    assert visits == [(p.probe_delay, p.depth) for p in all_probes]
+    assert sampled['outcome'] == full['outcome'] == 'unsat'
+    assert sampled['steps'] == full['steps']
+
+
+def test_propagation_on_fragment_can_refute_above_cartesian_budget():
+    space = example([(0, 1), (1, 2), (2, 3), (3, 0)])
+    space = SearchSpace(space.q, space.g, [np.array([0]), np.array([2]), np.array([1, 3])], space.order)
+    graph = DeviceGraph(space.g, 'cpu')
+    query = prepare_query(space.q, 'cpu', 1)
+    probe = SimpleNamespace(mapping=(-1, -1, -1), domains=dict(enumerate(space.cand_set)))
+    action = (0, 1, 2)
+    assert DeviceChecks(space, graph, query, 1)(probe, action) == ('unknown', None)
+    assert DeviceChecks(space, graph, query, 1, fragment_check='propagate')(probe, action) == ('unsat', 'arc')
+    assert CPUChecks(space, 1, fragment_check='propagate')(probe, action) == ('unsat', 'arc')
+
+
 def test_local_arc_rule_checks_shrunk_support_without_mutating_domains():
     space = example([(0, 1), (1, 2), (2, 3), (3, 0)])
     domains = {0: frozenset({0}), 1: frozenset({2}), 2: frozenset({1, 3})}

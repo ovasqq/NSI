@@ -85,6 +85,7 @@ def main():
     config.query_dir = args.query_dir or Path(config.query_dir)
     checkpoint = torch.load(args.source/'selector.pt', map_location='cpu', weights_only=True)
     if (checkpoint['graph_sha256'] != DIGEST or checkpoint['objective'] != 'steps'
+            or checkpoint.get('fragment_check', 'enumerate') != getattr(config, 'fragment_check', 'enumerate')
             or tuple(checkpoint['gain_step_edges']) != GAIN_STEP_EDGES):
         parser.error('Checkpoint does not match the DBLP steps objective')
     source_epoch = checkpoint['epoch']
@@ -158,7 +159,8 @@ def main():
                 print(json.dumps(result), flush=True)
                 state = dict(model=model.state_dict(), epoch=source_epoch+epoch, replay_epochs=epoch,
                              objective='steps', gain_step_edges=GAIN_STEP_EDGES, graph='dblp_proxy15',
-                             graph_sha256=DIGEST, image_embeddings=embedding is not None)
+                             graph_sha256=DIGEST, image_embeddings=embedding is not None,
+                             fragment_check=getattr(config, 'fragment_check', 'enumerate'))
                 names = ['selector.pt']
                 if not epoch:
                     first = result

@@ -98,10 +98,13 @@ def plot(path):
     fig, axes = plt.subplots(2, 2, figsize=(12, 7.3), layout='constrained')
     fig.suptitle('DBLP 48/64 · абляции точной проверки FULL', fontsize=17, weight='bold')
     for ax, field, label in zip(axes.flat, ('seconds', 'median_query_seconds', 'check_seconds', 'solved'),
-                               ('Суммарное время, с', 'Медианное время запроса, с', 'Время проверок, с', 'Решено в бюджете')):
-        bars = ax.barh(LABELS[::-1], [r[field] for r in reversed(run)], color='#247c79')
-        ax.bar_label(bars, fmt='%d' if field == 'solved' else '%.3g', padding=4)
-        ax.margins(x=.17)
+                               ('Суммарное время, с', 'Медианное время запроса, мс', 'Время проверок, с', 'Решено в бюджете')):
+        scale = 1000 if field == 'median_query_seconds' else 1
+        values = [scale*r[field] for r in reversed(run)]
+        bars = ax.barh(LABELS[::-1], values, color='#247c79')
+        labels = [f'{v:,.0f}' if field == 'solved' else f'{v:,.1f}' for v in values]
+        ax.bar_label(bars, labels=[v.replace(',', '\u202f').replace('.', ',') for v in labels], padding=4)
+        ax.margins(x=.22)
         ax.set_title(label, loc='left')
         ax.grid(axis='x', alpha=.2); ax.set_axisbelow(True)
     fig.savefig(path.with_name('full_policy_timing.png'), dpi=155)
@@ -110,10 +113,15 @@ def plot(path):
     fig, axes = plt.subplots(2, 2, figsize=(12, 7.3), layout='constrained', sharey=True)
     fig.suptitle('Распределение экономии шагов относительно DFS\n'
                  'По запросам с парными успешными запусками', fontsize=16, weight='bold')
+    has_losses = any(sum(r['saved_step_histogram'][:3]) for r in run[1:])
+    labels = BINS if has_losses else ['Столько же', '<10%', '10–50%', '≥50%']
     for ax, label, r in zip(axes.flat, LABELS[1:], run[1:]):
         n = r['paired_queries']
         vals = [100*c/n if n else 0 for c in r['saved_step_histogram']]
-        bars = ax.bar(BINS, vals, color=['#b35c36']*3+['#aab6c3']+['#087f72']*3)
+        colors = ['#b35c36']*3+['#aab6c3']+['#087f72']*3
+        bars = ax.bar(labels, vals if has_losses else vals[3:], color=colors if has_losses else colors[3:])
+        if not has_losses:
+            vals = vals[3:]
         ax.bar_label(bars, labels=[f'{v:.1f}%' if v else '' for v in vals], padding=3, fontsize=9)
         ax.set_ylim(0, 111)
         ax.set_title(f'{label} · {n} запросов', loc='left')

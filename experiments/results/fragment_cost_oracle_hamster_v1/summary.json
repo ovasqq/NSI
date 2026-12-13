@@ -1,0 +1,186 @@
+{
+  "all": {
+    "queries": 48,
+    "sampled_states": 1398,
+    "censored": 2,
+    "reachable_states": 29411,
+    "substitutions": {
+      "edge": 222,
+      "skip": 816,
+      "switch": 309,
+      "manual": 51
+    },
+    "opportunities": {
+      "cheaper": 1038,
+      "new_cut": 51
+    },
+    "mean_sample_gain_us": 45.92427116333401,
+    "weighted_gain_us_per_state": 41.898204344387956,
+    "query_runs": {
+      "switch": {
+        "solved": 42,
+        "steps": 74062,
+        "seconds": 6.753578957970603,
+        "overrides": 0
+      },
+      "sampled_oracle": {
+        "solved": 42,
+        "steps": 73379,
+        "seconds": 6.727047337059048,
+        "overrides": 1067
+      }
+    }
+  },
+  "groups": {
+    "24_dense": {
+      "queries": 12,
+      "sampled_states": 285,
+      "censored": 1,
+      "reachable_states": 860,
+      "substitutions": {
+        "edge": 75,
+        "skip": 140,
+        "switch": 52,
+        "manual": 18
+      },
+      "opportunities": {
+        "cheaper": 215,
+        "new_cut": 18
+      },
+      "mean_sample_gain_us": 51.16850176084781,
+      "weighted_gain_us_per_state": 105.6200227308328,
+      "query_runs": {
+        "switch": {
+          "solved": 12,
+          "steps": 6441,
+          "seconds": 0.4442552069813246,
+          "overrides": 0
+        },
+        "sampled_oracle": {
+          "solved": 12,
+          "steps": 5404,
+          "seconds": 0.433765001987922,
+          "overrides": 217
+        }
+      }
+    },
+    "24_sparse": {
+      "queries": 12,
+      "sampled_states": 210,
+      "censored": 0,
+      "reachable_states": 9371,
+      "substitutions": {
+        "skip": 91,
+        "switch": 68,
+        "edge": 51
+      },
+      "opportunities": {
+        "cheaper": 142
+      },
+      "mean_sample_gain_us": 24.719623812529694,
+      "weighted_gain_us_per_state": 18.77667052641017,
+      "query_runs": {
+        "switch": {
+          "solved": 11,
+          "steps": 10611,
+          "seconds": 1.8222212940017926,
+          "overrides": 0
+        },
+        "sampled_oracle": {
+          "solved": 11,
+          "steps": 10625,
+          "seconds": 1.8193697500100825,
+          "overrides": 142
+        }
+      }
+    },
+    "32_dense": {
+      "queries": 12,
+      "sampled_states": 470,
+      "censored": 0,
+      "reachable_states": 9545,
+      "substitutions": {
+        "skip": 306,
+        "edge": 95,
+        "switch": 36,
+        "manual": 33
+      },
+      "opportunities": {
+        "cheaper": 401,
+        "new_cut": 33
+      },
+      "mean_sample_gain_us": 61.26213620892918,
+      "weighted_gain_us_per_state": 65.09276343715527,
+      "query_runs": {
+        "switch": {
+          "solved": 8,
+          "steps": 40932,
+          "seconds": 3.7875357489974704,
+          "overrides": 0
+        },
+        "sampled_oracle": {
+          "solved": 8,
+          "steps": 40956,
+          "seconds": 3.7754763770499267,
+          "overrides": 428
+        }
+      }
+    },
+    "32_sparse": {
+      "queries": 12,
+      "sampled_states": 433,
+      "censored": 1,
+      "reachable_states": 9635,
+      "substitutions": {
+        "skip": 279,
+        "switch": 153,
+        "edge": 1
+      },
+      "opportunities": {
+        "cheaper": 280
+      },
+      "mean_sample_gain_us": 36.10804403157372,
+      "weighted_gain_us_per_state": 35.72062915554169,
+      "query_runs": {
+        "switch": {
+          "solved": 11,
+          "steps": 16078,
+          "seconds": 0.6995667079900159,
+          "overrides": 0
+        },
+        "sampled_oracle": {
+          "solved": 11,
+          "steps": 16394,
+          "seconds": 0.6984362080111168,
+          "overrides": 280
+        }
+      }
+    }
+  },
+  "protocol": {
+    "checkpoint": "checkpoints/hamster/paper/model.pt",
+    "query_dir": "data/queries/hamster",
+    "output": "experiments/results/fragment_cost_oracle_hamster_v1",
+    "graph": "hamster",
+    "device": "cpu",
+    "sizes": [
+      24,
+      32
+    ],
+    "offset": 120,
+    "queries": 12,
+    "seed": 19,
+    "depth": 10,
+    "budget": 10000,
+    "samples": 48,
+    "threshold": 256,
+    "proposals": 12,
+    "fragment_budget": 256,
+    "branch_budget": 2000,
+    "repeats": 3,
+    "query_repeats": 3,
+    "branch_seconds": 0.05,
+    "min_gain_us": 5.0,
+    "checkpoint_sha256": "98d52e1825e34eb2f4fdf02bfe1e02b815c3cc6714cd0a6b26a3f31ad6b126c6"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "args": {
+    "checkpoint": "checkpoints/dblp_proxy15/dblp_neugn_gate_c8L8wBgG/model.pt",
+    "out": "/raid/ovasqq/neugn-runs/dblp_neugn_gate_c8L8wBgG/results",
+    "device": "cuda:0",
+    "train": "48",
+    "val": "12",
+    "test": "24",
+    "epochs": "4",
+    "samples": "96",
+    "budget": "5000",
+    "time_limit": "10",
+    "depth": "10",
+    "proposals": "12",
+    "fragment_budget": "256",
+    "domain_strategy": "incremental"
+  },
+  "checkpoint_sha256": "a23651dae2889f168ddd1790647489fe43fdbe96c8195406bda4d55d242a0c32",
+  "ranker_epochs": 1,
+  "graph_sha256": "9eb0bd30312ddd04e2624f7c36c0983a2e99b116f0385be5a7fce6d6170f4cb3",
+  "labels": "uniform 15 seed 19",
+  "torch": "2.11.0+cu126"
+}

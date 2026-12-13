@@ -165,10 +165,12 @@ def make_hook_factory(args, g, *, capture_scores=False, capture_state=False, gat
     if args.method == "inductive":
         from models.inductive_hook import InductiveReorder
         from train.train_inductive import load_model as load_inductive
+        from search.enumerate import SearchSpace
 
         model = load_inductive(Path(args.checkpoint), g, args.device)
-        return lambda q, g, cand, order: InductiveReorder(model, q, args.max_depth,
-                                                          args.device, cand=cand)
+        return lambda q, g, cand, order: InductiveReorder(
+            model, q, args.max_depth, args.device, cand=cand,
+            space=SearchSpace(q, g, cand, order))
 
     from models.hook import NeuGNReorder
     from models.pc_hook import PCReorder

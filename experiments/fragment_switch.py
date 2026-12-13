@@ -52,10 +52,23 @@ def check_selected_fragment(pruner, depth, mapping, used, domains, fragment, bud
     return check_fragment(pruner.space, domains, fragment, budget)
 
 
+def support_order(graph, neighbors, candidates):
+    """Prefer images leaving more choices for the most constrained residual neighbor."""
+    def score(image):
+        adjacency = graph.adj_set[image]
+        sizes = [len(domain & adjacency) for domain in neighbors]
+        return min(sizes), sum(sizes)
+
+    return sorted(candidates, key=score, reverse=True)
+
+
 def run(query, graph, model, args, mode, threshold, *, gate=None, observe=None, on_cut=None):
     start = perf_counter()
     space = search_space(query.graph, graph)
-    hook = NeuGNReorder(model, space.q, args.depth, args.device) if model is not None else None
+    ranking = getattr(args, "ranking", "full")
+    rank_depth = None if ranking == "domain-all" else args.depth
+    hook = (NeuGNReorder(model, space.q, rank_depth, args.device, domain_only=ranking != "full")
+            if model is not None else None)
     pruner = ResidualPruner(space, "forward")
     counts = Counter()
     domain_seconds = select_seconds = check_seconds = 0.0
@@ -63,14 +76,33 @@ def run(query, graph, model, args, mode, threshold, *, gate=None, observe=None, 
     gate_seconds = 0.0
     strategy = getattr(args, "domain_strategy", "incremental")
 
+    current_domains = None
+    cheap_seconds = 0.0
+    use_support = ranking == "domain-support" and mode != "none"
+
+    def rank(depth, vertex, mapping, candidates):
+        nonlocal cheap_seconds
+        if depth < args.depth:
+            return hook(depth, vertex, mapping, candidates) if hook is not None else candidates
+        started = perf_counter()
+        neighbors = [current_domains[w] for w in space.q.adj_set[vertex] if w in current_domains]
+        if neighbors:
+            candidates = support_order(graph, neighbors, candidates)
+            counts["support_rank_calls"] += 1
+        cheap_seconds += perf_counter() - started
+        return candidates
+
     def advance(depth, mapping, used, parent):
+        nonlocal current_domains
         nonlocal domain_seconds, select_seconds, check_seconds, gate_seconds
         before = perf_counter()
-        if strategy == "incremental" and parent is not None:
+        if strategy in ("incremental", "shared") and parent is not None:
             vertex = space.order[depth - 1]
             domains = pruner.extend_domains(parent, vertex, mapping[vertex])
         else:
             domains = pruner.build_domains(depth, mapping, used)
+        if use_support:
+            current_domains = domains
         domain_seconds += perf_counter() - before
         counts["domain_calls"] += 1
         if domains is None:
@@ -117,14 +149,15 @@ def run(query, graph, model, args, mode, threshold, *, gate=None, observe=None, 
         callbacks = dict(branch_check=lambda d, m, used: advance(d, m, used, None) is None)
     else:
         callbacks = dict(branch_domains=advance)
-    result = enumerate_space(space, hook, **callbacks, max_matches=1,
+    result = enumerate_space(space, rank if use_support else hook, **callbacks, max_matches=1,
                              max_steps=args.budget, deadline=start + args.time_limit)
     end = perf_counter()
     return dict(mode=mode, threshold=threshold, seconds=end-start, search_seconds=end-search_start,
                 solved=bool(result.num_matches), timed_out=result.timed_out, steps=result.steps,
-                fms=result.first_match_step, complete=result.complete, counts=dict(counts),
+                fms=result.first_match_step, complete=result.complete, counts=dict(counts), rank_calls=hook.calls if hook is not None else 0,
                 domain_seconds=domain_seconds, select_seconds=select_seconds,
-                check_seconds=check_seconds, gate_seconds=gate_seconds, rank_seconds=hook.seconds if hook is not None else 0.0)
+                check_seconds=check_seconds, gate_seconds=gate_seconds, support_seconds=cheap_seconds,
+                rank_seconds=cheap_seconds + (hook.seconds if hook is not None else 0.0))
 
 
 def measure(sets, split_name, policies, repeats, graph, model, args):
@@ -176,7 +209,10 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     for name in ("checkpoint", "query-dir", "output"):
         p.add_argument("--" + name, type=Path, required=True)
-    p.add_argument("--domain-strategy", choices=("rebuild", "reuse", "incremental"), default="incremental")
+    p.add_argument("--domain-strategy", choices=("rebuild", "reuse", "incremental", "shared"), default="incremental",
+                   help="shared also uses the current domains verbatim for budgeted fragment checks")
+    p.add_argument("--ranking", choices=("full", "domain", "domain-all", "domain-support"), default="full",
+                   help="score all graph vertices or just current candidates, with optional deep NeuGN or local support ranking")
     p.add_argument("--graph", default="wikics")
     p.add_argument("--device", default="cpu")
     p.add_argument("--sizes", type=int, nargs="+", default=[16, 24, 32])

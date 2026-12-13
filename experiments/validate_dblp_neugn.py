@@ -22,7 +22,8 @@ def evaluate(model, stream, count, batch_size, seed, device):
     loss = top1 = top10 = 0.
     pending = []
     for start in rng.permutation(stream.starts):
-        sample = make_example(stream.g, int(start), int(stream.comp[start]), rng, stream.min_size, stream.max_size)
+        sample = make_example(stream.g, int(start), int(stream.comp[start]), rng,
+                              stream.min_size, stream.max_size, paper_input=model.cfg.paper_input)
         if sample is None:
             continue
         pending.append(sample)
@@ -72,6 +73,7 @@ def main():
     stream = TrainingStream(graph, args.seed, min_size=saved['min_size'], max_size=saved['max_size'])
     result = evaluate(model.to(args.device).eval(), stream, args.examples, args.batch, args.seed, args.device)
     result.update(epoch=epoch, seed=args.seed, graph_sha256=DIGEST, checkpoint=str(args.checkpoint.resolve()),
+                  input_variant=model.cfg.input_variant,
                   sizes=[stream.min_size, stream.max_size])
     text = json.dumps(result, indent=2) + '\n'
     args.out.write_text(text)

@@ -1,0 +1,6144 @@
+{
+  "params": {
+    "checkpoint": "checkpoints/hamster/paper/model.pt",
+    "query_dir": "data/queries/hamster",
+    "out": "experiments/results/late_check_hamster_v1",
+    "graph": "hamster",
+    "device": "cpu",
+    "sizes": "[24, 32]",
+    "depth": "10",
+    "threshold": "256",
+    "proposals": "12",
+    "fragment_budget": "256",
+    "train_offset": "100",
+    "test_offset": "120",
+    "queries": "12",
+    "samples": "24",
+    "budget": "10000",
+    "branch_budget": "2000",
+    "late_steps": "128",
+    "repeats": "3",
+    "epochs": "6",
+    "seed": "19",
+    "logit": "0.0",
+    "branch_seconds": "0.05"
+  },
+  "tree": true,
+  "tree_samples": 999,
+  "late_training_states": 498,
+  "late_training_cuts": 404,
+  "summary": {
+    "tree_timer": {
+      "seconds": 2.084365623057238,
+      "solved": 40,
+      "steps": 117843,
+      "early_skip": 38195,
+      "late_states": 543,
+      "model_calls": 0,
+      "strong_checks": 0,
+      "late_cuts": 0
+    },
+    "tree_late_nn": {
+      "seconds": 2.2411499980516965,
+      "solved": 40,
+      "steps": 108898,
+      "early_skip": 33660,
+      "late_states": 556,
+      "model_calls": 556,
+      "strong_checks": 225,
+      "late_cuts": 188
+    },
+    "tree": {
+      "seconds": 2.064493166952161,
+      "solved": 40,
+      "steps": 117843,
+      "early_skip": 38195,
+      "late_states": 0,
+      "model_calls": 0,
+      "strong_checks": 0,
+      "late_cuts": 0
+    },
+    "switch": {
+      "seconds": 6.738362331947428,
+      "solved": 42,
+      "steps": 74062,
+      "early_skip": 0,
+      "late_states": 0,
+      "model_calls": 0,
+      "strong_checks": 0,
+      "late_cuts": 0
+    },
+    "tree_late_always": {
+      "seconds": 2.74437253898941,
+      "solved": 42,
+      "steps": 73636,
+      "early_skip": 20860,
+      "late_states": 402,
+      "model_calls": 0,
+      "strong_checks": 402,
+      "late_cuts": 293
+    }
+  },
+  "records": [
+    {
+      "size": 24,
+      "density": "dense",
+      "index": 120,
+      "switch": [
+        {
+          "seconds": 0.011963957993430085,
+          "steps": 61,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.011549624992767349,
+          "steps": 61,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.011664625009871088,
+          "steps": 61,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.010754624992841855,
+          "steps": 894,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 140
+        },
+        {
+          "seconds": 0.010701500010327436,
+          "steps": 894,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 140
+        },
+        {
+          "seconds": 0.010562499999650754,
+          "steps": 894,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 140
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.011763417001930065,
+          "steps": 894,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 140,
+          "late_states": 2
+        },
+        {
+          "seconds": 0.01068637499702163,
+          "steps": 894,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 140,
+          "late_states": 2
+        },
+        {
+          "seconds": 0.010665958994650282,
+          "steps": 894,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 140,
+          "late_states": 2
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.013259457991807722,
+          "steps": 853,
+          "solved": true,
+          "late_seconds": 5.141699512023479e-05,
+          "early_skip": 137,
+          "late_states": 2,
+          "strong_checks": 2,
+          "late_cuts": 2
+        },
+        {
+          "seconds": 0.013967208011308685,
+          "steps": 853,
+          "solved": true,
+          "late_seconds": 4.1749997762963176e-05,
+          "early_skip": 137,
+          "late_states": 2,
+          "strong_checks": 2,
+          "late_cuts": 2
+        },
+        {
+          "seconds": 0.010686875000828877,
+          "steps": 853,
+          "solved": true,
+          "late_seconds": 3.270899469498545e-05,
+          "early_skip": 137,
+          "late_states": 2,
+          "strong_checks": 2,
+          "late_cuts": 2
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.01133145799394697,
+          "steps": 853,
+          "solved": true,
+          "late_seconds": 0.0006460000004153699,
+          "early_skip": 137,
+          "late_states": 2,
+          "model_calls": 2,
+          "strong_checks": 2,
+          "late_cuts": 2
+        },
+        {
+          "seconds": 0.011289875008515082,
+          "steps": 853,
+          "solved": true,
+          "late_seconds": 0.000610957999015227,
+          "early_skip": 137,
+          "late_states": 2,
+          "model_calls": 2,
+          "strong_checks": 2,
+          "late_cuts": 2
+        },
+        {
+          "seconds": 0.011253000004217029,
+          "steps": 853,
+          "solved": true,
+          "late_seconds": 0.000596124998992309,
+          "early_skip": 137,
+          "late_states": 2,
+          "model_calls": 2,
+          "strong_checks": 2,
+          "late_cuts": 2
+        }
+      ]
+    },
+    {
+      "size": 24,
+      "density": "dense",
+      "index": 121,
+      "switch": [
+        {
+          "seconds": 0.017641000013099983,
+          "steps": 31,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.01754816700122319,
+          "steps": 31,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.018044041993562132,
+          "steps": 31,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.01695474999723956,
+          "steps": 31,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.016870457999175414,
+          "steps": 31,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.016900083006476052,
+          "steps": 31,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.017621874998440035,
+          "steps": 31,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.01690049999160692,
+          "steps": 31,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.01692612501210533,
+          "steps": 31,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.017366708008921705,
+          "steps": 31,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.016947000010986812,
+          "steps": 31,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.016981125008896925,
+          "steps": 31,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.01695208399905823,
+          "steps": 31,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.016852874992764555,
+          "steps": 31,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.017033249998348765,
+          "steps": 31,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ]
+    },
+    {
+      "size": 24,
+      "density": "dense",
+      "index": 122,
+      "tree_late_always": [
+        {
+          "seconds": 0.021237790992017835,
+          "steps": 39,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.021061666004243307,
+          "steps": 39,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.021050125011242926,
+          "steps": 39,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 0.02140087498992216,
+          "steps": 39,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.02149574999930337,
+          "steps": 39,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.021232458006124943,
+          "steps": 39,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.021162666991585866,
+          "steps": 39,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.02111779199913144,
+          "steps": 39,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.021039040992036462,
+          "steps": 39,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.021288333999109454,
+          "steps": 39,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.021695290997740813,
+          "steps": 39,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.021069042006274685,
+          "steps": 39,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.02151879100711085,
+          "steps": 39,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.02111983299255371,
+          "steps": 39,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.021057792007923126,
+          "steps": 39,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ]
+    },
+    {
+      "size": 24,
+      "density": "dense",
+      "index": 123,
+      "tree_late_always": [
+        {
+          "seconds": 0.02003104198956862,
+          "steps": 156,
+          "solved": true,
+          "late_seconds": 0.003817124030319974,
+          "early_skip": 83,
+          "late_states": 5,
+          "strong_checks": 5,
+          "late_cuts": 1
+        },
+        {
+          "seconds": 0.020245334002538584,
+          "steps": 156,
+          "solved": true,
+          "late_seconds": 0.0038476659974548966,
+          "early_skip": 83,
+          "late_states": 5,
+          "strong_checks": 5,
+          "late_cuts": 1
+        },
+        {
+          "seconds": 0.020446167007321492,
+          "steps": 156,
+          "solved": true,
+          "late_seconds": 0.003769041009945795,
+          "early_skip": 83,
+          "late_states": 5,
+          "strong_checks": 5,
+          "late_cuts": 1
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 0.01700649999838788,
+          "steps": 28,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.016972582991002128,
+          "steps": 28,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.01698612498876173,
+          "steps": 28,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.027147625005454756,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 5017
+        },
+        {
+          "seconds": 0.0277131670009112,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 5017
+        },
+        {
+          "seconds": 0.02732054199441336,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 5017
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.048568333993898705,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.018429997042403556,
+          "early_skip": 5121,
+          "late_states": 94,
+          "model_calls": 94,
+          "strong_checks": 76,
+          "late_cuts": 76
+        },
+        {
+          "seconds": 0.04828929199720733,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.01790749495557975,
+          "early_skip": 5121,
+          "late_states": 94,
+          "model_calls": 94,
+          "strong_checks": 76,
+          "late_cuts": 76
+        },
+        {
+          "seconds": 0.04766199999721721,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.01770104098250158,
+          "early_skip": 5121,
+          "late_states": 94,
+          "model_calls": 94,
+          "strong_checks": 76,
+          "late_cuts": 76
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.028459332999773324,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 5017,
+          "late_states": 41
+        },
+        {
+          "seconds": 0.029584083997178823,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 5017,
+          "late_states": 41
+        },
+        {
+          "seconds": 0.02864683400548529,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 5017,
+          "late_states": 41
+        }
+      ]
+    },
+    {
+      "size": 24,
+      "density": "dense",
+      "index": 124,
+      "tree_late_always": [
+        {
+          "seconds": 0.02949537499807775,
+          "steps": 284,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 139
+        },
+        {
+          "seconds": 0.029593250001198612,
+          "steps": 284,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 139
+        },
+        {
+          "seconds": 0.02907983299519401,
+          "steps": 284,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 139
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 0.02979329200752545,
+          "steps": 58,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.029819083007168956,
+          "steps": 58,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.02995483300765045,
+          "steps": 58,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.028869624991784804,
+          "steps": 284,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 139
+        },
+        {
+          "seconds": 0.028820666004321538,
+          "steps": 284,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 139
+        },
+        {
+          "seconds": 0.02909650000219699,
+          "steps": 284,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 139
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.029694249999010935,
+          "steps": 284,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 139
+        },
+        {
+          "seconds": 0.029060291999485344,
+          "steps": 284,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 139
+        },
+        {
+          "seconds": 0.029102542001055554,
+          "steps": 284,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 139
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.02905050000117626,
+          "steps": 284,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 139
+        },
+        {
+          "seconds": 0.028857541998149827,
+          "steps": 284,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 139
+        },
+        {
+          "seconds": 0.02894445799756795,
+          "steps": 284,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 139
+        }
+      ]
+    },
+    {
+      "size": 24,
+      "density": "dense",
+      "index": 125,
+      "tree": [
+        {
+          "seconds": 0.19316212499688845,
+          "steps": 361,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.19155420899915043,
+          "steps": 361,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.19135704200016335,
+          "steps": 361,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.1915790420025587,
+          "steps": 361,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.19363962500938214,
+          "steps": 361,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.19256762499571778,
+          "steps": 361,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 0.19168591700145043,
+          "steps": 361,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.19132941600400954,
+          "steps": 361,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.1917430829926161,
+          "steps": 361,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.1915179579955293,
+          "steps": 361,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.19098079200193752,
+          "steps": 361,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.19771754200337455,
+          "steps": 361,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.19164129199634772,
+          "steps": 361,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.19121183299284894,
+          "steps": 361,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.19173866599157918,
+          "steps": 361,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ]
+    },
+    {
+      "size": 24,
+      "density": "dense",
+      "index": 126,
+      "tree_timer": [
+        {
+          "seconds": 0.023952207993716,
+          "steps": 5530,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 634,
+          "late_states": 23
+        },
+        {
+          "seconds": 0.02331262499501463,
+          "steps": 5530,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 634,
+          "late_states": 23
+        },
+        {
+          "seconds": 0.0233044580090791,
+          "steps": 5530,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 634,
+          "late_states": 23
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.028815458004828542,
+          "steps": 5530,
+          "solved": true,
+          "late_seconds": 0.005186749040149152,
+          "early_skip": 634,
+          "late_states": 23,
+          "model_calls": 23
+        },
+        {
+          "seconds": 0.028691625004285015,
+          "steps": 5530,
+          "solved": true,
+          "late_seconds": 0.005108582015964203,
+          "early_skip": 634,
+          "late_states": 23,
+          "model_calls": 23
+        },
+        {
+          "seconds": 0.028650042004301213,
+          "steps": 5530,
+          "solved": true,
+          "late_seconds": 0.005150250013684854,
+          "early_skip": 634,
+          "late_states": 23,
+          "model_calls": 23
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.022984625000390224,
+          "steps": 5530,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 634
+        },
+        {
+          "seconds": 0.023053000011714175,
+          "steps": 5530,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 634
+        },
+        {
+          "seconds": 0.022894416004419327,
+          "steps": 5530,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 634
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 0.05981041600171011,
+          "steps": 5471,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.058700666995719075,
+          "steps": 5471,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.05858804199669976,
+          "steps": 5471,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.03189974999986589,
+          "steps": 5530,
+          "solved": true,
+          "late_seconds": 0.00849758496042341,
+          "early_skip": 634,
+          "late_states": 23,
+          "strong_checks": 23,
+          "late_cuts": 0
+        },
+        {
+          "seconds": 0.0323577499948442,
+          "steps": 5530,
+          "solved": true,
+          "late_seconds": 0.008356124992133118,
+          "early_skip": 634,
+          "late_states": 23,
+          "strong_checks": 23,
+          "late_cuts": 0
+        },
+        {
+          "seconds": 0.031757290998939425,
+          "steps": 5530,
+          "solved": true,
+          "late_seconds": 0.008420288970228285,
+          "early_skip": 634,
+          "late_states": 23,
+          "strong_checks": 23,
+          "late_cuts": 0
+        }
+      ]
+    },
+    {
+      "size": 24,
+      "density": "dense",
+      "index": 127,
+      "tree_timer": [
+        {
+          "seconds": 0.011265708992141299,
+          "steps": 152,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 35,
+          "late_states": 1
+        },
+        {
+          "seconds": 0.010478083990165032,
+          "steps": 152,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 35,
+          "late_states": 1
+        },
+        {
+          "seconds": 0.011015083000529557,
+          "steps": 152,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 35,
+          "late_states": 1
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 0.01074749999679625,
+          "steps": 26,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.010734332987340167,
+          "steps": 26,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.010722124992753379,
+          "steps": 26,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.01051495800493285,
+          "steps": 152,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 35
+        },
+        {
+          "seconds": 0.01052204098959919,
+          "steps": 152,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 35
+        },
+        {
+          "seconds": 0.010392749987659045,
+          "steps": 152,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 35
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.01185483300650958,
+          "steps": 152,
+          "solved": true,
+          "late_seconds": 0.0009998329915106297,
+          "early_skip": 35,
+          "late_states": 1,
+          "strong_checks": 1,
+          "late_cuts": 0
+        },
+        {
+          "seconds": 0.011506916998769157,
+          "steps": 152,
+          "solved": true,
+          "late_seconds": 0.0009702500101411715,
+          "early_skip": 35,
+          "late_states": 1,
+          "strong_checks": 1,
+          "late_cuts": 0
+        },
+        {
+          "seconds": 0.011458249995484948,
+          "steps": 152,
+          "solved": true,
+          "late_seconds": 0.0009607919928384945,
+          "early_skip": 35,
+          "late_states": 1,
+          "strong_checks": 1,
+          "late_cuts": 0
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.011031792004359886,
+          "steps": 152,
+          "solved": true,
+          "late_seconds": 0.00029762499616481364,
+          "early_skip": 35,
+          "late_states": 1,
+          "model_calls": 1
+        },
+        {
+          "seconds": 0.010755499999504536,
+          "steps": 152,
+          "solved": true,
+          "late_seconds": 0.0003079169982811436,
+          "early_skip": 35,
+          "late_states": 1,
+          "model_calls": 1
+        },
+        {
+          "seconds": 0.010769540996989235,
+          "steps": 152,
+          "solved": true,
+          "late_seconds": 0.00032029100111685693,
+          "early_skip": 35,
+          "late_states": 1,
+          "model_calls": 1
+        }
+      ]
+    },
+    {
+      "size": 24,
+      "density": "dense",
+      "index": 128,
+      "switch": [
+        {
+          "seconds": 0.013406541998847388,
+          "steps": 37,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.013471708007273264,
+          "steps": 37,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.01327787499758415,
+          "steps": 37,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.012766125000780448,
+          "steps": 37,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.012732208997476846,
+          "steps": 37,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.012742749997414649,
+          "steps": 37,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.013042167003732175,
+          "steps": 37,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.012937209001393057,
+          "steps": 37,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.013169666999601759,
+          "steps": 37,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.012647625000681728,
+          "steps": 37,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.012992750009289011,
+          "steps": 37,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.012889165998785757,
+          "steps": 37,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.012819499999750406,
+          "steps": 37,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.013294415999553166,
+          "steps": 37,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.013615209012641571,
+          "steps": 37,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ]
+    },
+    {
+      "size": 24,
+      "density": "dense",
+      "index": 129,
+      "tree_late_always": [
+        {
+          "seconds": 0.012149874994065613,
+          "steps": 29,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.012143208994530141,
+          "steps": 29,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.012290917002246715,
+          "steps": 29,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.012207125007989816,
+          "steps": 29,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.012079374995664693,
+          "steps": 29,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.012359958986053243,
+          "steps": 29,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.012184207997051999,
+          "steps": 29,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.012995666998904198,
+          "steps": 29,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.017723041004501283,
+          "steps": 29,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 0.013667041988810524,
+          "steps": 29,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.012539458999526687,
+          "steps": 29,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.013187165997806005,
+          "steps": 29,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.012532916996860877,
+          "steps": 29,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.012022875002003275,
+          "steps": 29,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.012429709007847123,
+          "steps": 29,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ]
+    },
+    {
+      "size": 24,
+      "density": "dense",
+      "index": 130,
+      "tree_timer": [
+        {
+          "seconds": 0.025441083998885006,
+          "steps": 581,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 143
+        },
+        {
+          "seconds": 0.025276333006331697,
+          "steps": 581,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 143
+        },
+        {
+          "seconds": 0.0251236659969436,
+          "steps": 581,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 143
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 0.027902332993107848,
+          "steps": 83,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.02791408300981857,
+          "steps": 83,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.02753179099818226,
+          "steps": 83,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.02535699999134522,
+          "steps": 581,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 143
+        },
+        {
+          "seconds": 0.02521658300247509,
+          "steps": 581,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 143
+        },
+        {
+          "seconds": 0.025202875011018477,
+          "steps": 581,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 143
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.026257334000547417,
+          "steps": 581,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 143
+        },
+        {
+          "seconds": 0.025247333003790118,
+          "steps": 581,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 143
+        },
+        {
+          "seconds": 0.026027333005913533,
+          "steps": 581,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 143
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.025783958000829443,
+          "steps": 581,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 143
+        },
+        {
+          "seconds": 0.02564195799641311,
+          "steps": 581,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 143
+        },
+        {
+          "seconds": 0.025004167007864453,
+          "steps": 581,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 143
+        }
+      ]
+    },
+    {
+      "size": 24,
+      "density": "dense",
+      "index": 131,
+      "tree_late_nn": [
+        {
+          "seconds": 0.024589084001490846,
+          "steps": 217,
+          "solved": true,
+          "late_seconds": 0.0008350420102942735,
+          "early_skip": 33,
+          "late_states": 3,
+          "model_calls": 3
+        },
+        {
+          "seconds": 0.024099000002024695,
+          "steps": 217,
+          "solved": true,
+          "late_seconds": 0.0008190009975805879,
+          "early_skip": 33,
+          "late_states": 3,
+          "model_calls": 3
+        },
+        {
+          "seconds": 0.02407566600595601,
+          "steps": 217,
+          "solved": true,
+          "late_seconds": 0.0007888330001151189,
+          "early_skip": 33,
+          "late_states": 3,
+          "model_calls": 3
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.023512125000706874,
+          "steps": 217,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 33
+        },
+        {
+          "seconds": 0.023408375011058524,
+          "steps": 217,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 33
+        },
+        {
+          "seconds": 0.02348833299765829,
+          "steps": 217,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 33
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 0.026025041996035725,
+          "steps": 217,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.02551416699134279,
+          "steps": 217,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.02591545900213532,
+          "steps": 217,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.023411459013004787,
+          "steps": 217,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 33,
+          "late_states": 3
+        },
+        {
+          "seconds": 0.023580249995575286,
+          "steps": 217,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 33,
+          "late_states": 3
+        },
+        {
+          "seconds": 0.023312082994380035,
+          "steps": 217,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 33,
+          "late_states": 3
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.027521957992576063,
+          "steps": 217,
+          "solved": true,
+          "late_seconds": 0.0041230019996874034,
+          "early_skip": 33,
+          "late_states": 3,
+          "strong_checks": 3,
+          "late_cuts": 0
+        },
+        {
+          "seconds": 0.028170415986096486,
+          "steps": 217,
+          "solved": true,
+          "late_seconds": 0.004119915989576839,
+          "early_skip": 33,
+          "late_states": 3,
+          "strong_checks": 3,
+          "late_cuts": 0
+        },
+        {
+          "seconds": 0.027375958001357503,
+          "steps": 217,
+          "solved": true,
+          "late_seconds": 0.0040684159903321415,
+          "early_skip": 33,
+          "late_states": 3,
+          "strong_checks": 3,
+          "late_cuts": 0
+        }
+      ]
+    },
+    {
+      "size": 24,
+      "density": "sparse",
+      "index": 120,
+      "tree_timer": [
+        {
+          "seconds": 0.009378458009450696,
+          "steps": 25,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.009454915998503566,
+          "steps": 25,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.00922958400042262,
+          "steps": 25,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.010299417001078837,
+          "steps": 25,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.009463207999942824,
+          "steps": 25,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.009308708002208732,
+          "steps": 25,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.009559708996675909,
+          "steps": 25,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.009477667001192458,
+          "steps": 25,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.00923158299701754,
+          "steps": 25,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.010004625000874512,
+          "steps": 25,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.009434082996449433,
+          "steps": 25,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.009302709004259668,
+          "steps": 25,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 0.009975084001780488,
+          "steps": 25,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.009634749992983416,
+          "steps": 25,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.009592000002157874,
+          "steps": 25,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ]
+    },
+    {
+      "size": 24,
+      "density": "sparse",
+      "index": 121,
+      "switch": [
+        {
+          "seconds": 0.013014791999012232,
+          "steps": 28,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.01236083300318569,
+          "steps": 28,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.01231129199732095,
+          "steps": 28,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.011954000001423992,
+          "steps": 28,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 14
+        },
+        {
+          "seconds": 0.01189445800264366,
+          "steps": 28,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 14
+        },
+        {
+          "seconds": 0.011842375010019168,
+          "steps": 28,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 14
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.012256791989784688,
+          "steps": 28,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 14
+        },
+        {
+          "seconds": 0.011864874992170371,
+          "steps": 28,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 14
+        },
+        {
+          "seconds": 0.012313582992646843,
+          "steps": 28,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 14
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.011856792014441453,
+          "steps": 28,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 14
+        },
+        {
+          "seconds": 0.011855999997351319,
+          "steps": 28,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 14
+        },
+        {
+          "seconds": 0.011836374993436038,
+          "steps": 28,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 14
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.011877166005433537,
+          "steps": 28,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 14
+        },
+        {
+          "seconds": 0.01184120899415575,
+          "steps": 28,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 14
+        },
+        {
+          "seconds": 0.01187070801097434,
+          "steps": 28,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 14
+        }
+      ]
+    },
+    {
+      "size": 24,
+      "density": "sparse",
+      "index": 122,
+      "tree_late_always": [
+        {
+          "seconds": 0.010024041999713518,
+          "steps": 30,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.009969207996618934,
+          "steps": 30,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.010390333001851104,
+          "steps": 30,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 0.010699416001443751,
+          "steps": 30,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.010398458005511202,
+          "steps": 30,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.01039966699318029,
+          "steps": 30,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.010082416993100196,
+          "steps": 30,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.00992820800456684,
+          "steps": 30,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.009971791005227715,
+          "steps": 30,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.009964666998712346,
+          "steps": 30,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.00994504100526683,
+          "steps": 30,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.009914499998558313,
+          "steps": 30,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.009964832992409356,
+          "steps": 30,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.009969499995349906,
+          "steps": 30,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.009998999987146817,
+          "steps": 30,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ]
+    },
+    {
+      "size": 24,
+      "density": "sparse",
+      "index": 123,
+      "tree_late_always": [
+        {
+          "seconds": 0.023913291995995678,
+          "steps": 296,
+          "solved": true,
+          "late_seconds": 0.006501792013295926,
+          "early_skip": 131,
+          "late_states": 6,
+          "strong_checks": 6,
+          "late_cuts": 0
+        },
+        {
+          "seconds": 0.023615666999830864,
+          "steps": 296,
+          "solved": true,
+          "late_seconds": 0.006151583002065308,
+          "early_skip": 131,
+          "late_states": 6,
+          "strong_checks": 6,
+          "late_cuts": 0
+        },
+        {
+          "seconds": 0.02374516599229537,
+          "steps": 296,
+          "solved": true,
+          "late_seconds": 0.006055249032215215,
+          "early_skip": 131,
+          "late_states": 6,
+          "strong_checks": 6,
+          "late_cuts": 0
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.01774262500111945,
+          "steps": 296,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 131,
+          "late_states": 6
+        },
+        {
+          "seconds": 0.01750612499017734,
+          "steps": 296,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 131,
+          "late_states": 6
+        },
+        {
+          "seconds": 0.018336541004828177,
+          "steps": 296,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 131,
+          "late_states": 6
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.017313917007413693,
+          "steps": 296,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 131
+        },
+        {
+          "seconds": 0.017531666002469137,
+          "steps": 296,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 131
+        },
+        {
+          "seconds": 0.017547749986988492,
+          "steps": 296,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 131
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.025359541992656887,
+          "steps": 296,
+          "solved": true,
+          "late_seconds": 0.007687333985813893,
+          "early_skip": 131,
+          "late_states": 6,
+          "model_calls": 6,
+          "strong_checks": 6,
+          "late_cuts": 0
+        },
+        {
+          "seconds": 0.02523562499845866,
+          "steps": 296,
+          "solved": true,
+          "late_seconds": 0.007592791997012682,
+          "early_skip": 131,
+          "late_states": 6,
+          "model_calls": 6,
+          "strong_checks": 6,
+          "late_cuts": 0
+        },
+        {
+          "seconds": 0.025091374991461635,
+          "steps": 296,
+          "solved": true,
+          "late_seconds": 0.00752370800182689,
+          "early_skip": 131,
+          "late_states": 6,
+          "model_calls": 6,
+          "strong_checks": 6,
+          "late_cuts": 0
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 0.016675374994520098,
+          "steps": 64,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.01748720799514558,
+          "steps": 64,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.016767375011113472,
+          "steps": 64,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ]
+    },
+    {
+      "size": 24,
+      "density": "sparse",
+      "index": 124,
+      "tree_late_nn": [
+        {
+          "seconds": 0.011536292004166171,
+          "steps": 25,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.011507584000355564,
+          "steps": 25,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.011525958005222492,
+          "steps": 25,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.011708249992807396,
+          "steps": 25,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.011566166998818517,
+          "steps": 25,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.011502791996463202,
+          "steps": 25,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.011590207999688573,
+          "steps": 25,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.011507083996548317,
+          "steps": 25,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.011520667001605034,
+          "steps": 25,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 0.011586749998969026,
+          "steps": 25,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.011506124996230938,
+          "steps": 25,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.012029124991386198,
+          "steps": 25,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.011956959002418444,
+          "steps": 25,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.011514334008097649,
+          "steps": 25,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.0115168329939479,
+          "steps": 25,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ]
+    },
+    {
+      "size": 24,
+      "density": "sparse",
+      "index": 125,
+      "tree": [
+        {
+          "seconds": 0.025531999999657273,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 1380
+        },
+        {
+          "seconds": 0.025333290992421098,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 1380
+        },
+        {
+          "seconds": 0.02516966700204648,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 1380
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.04375941700709518,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.006580662971828133,
+          "early_skip": 1677,
+          "late_states": 77,
+          "strong_checks": 77,
+          "late_cuts": 77
+        },
+        {
+          "seconds": 0.043739208005717956,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.006579997992957942,
+          "early_skip": 1677,
+          "late_states": 77,
+          "strong_checks": 77,
+          "late_cuts": 77
+        },
+        {
+          "seconds": 0.0458458749926649,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.006862539958092384,
+          "early_skip": 1677,
+          "late_states": 77,
+          "strong_checks": 77,
+          "late_cuts": 77
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.0287119580025319,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0021595389989670366,
+          "early_skip": 1380,
+          "late_states": 9,
+          "model_calls": 9
+        },
+        {
+          "seconds": 0.028292167000472546,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0021836659871041775,
+          "early_skip": 1380,
+          "late_states": 9,
+          "model_calls": 9
+        },
+        {
+          "seconds": 0.029606791998958215,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0024603330239187926,
+          "early_skip": 1380,
+          "late_states": 9,
+          "model_calls": 9
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.026130166996154003,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 1380,
+          "late_states": 9
+        },
+        {
+          "seconds": 0.026439665991347283,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 1380,
+          "late_states": 9
+        },
+        {
+          "seconds": 0.026066207996336743,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 1380,
+          "late_states": 9
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 1.6765850829979172,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 1.6564245000045048,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 1.6794717080047121,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0
+        }
+      ]
+    },
+    {
+      "size": 24,
+      "density": "sparse",
+      "index": 126,
+      "tree_timer": [
+        {
+          "seconds": 0.018420874999719672,
+          "steps": 70,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.020051957995747216,
+          "steps": 70,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.0197471670107916,
+          "steps": 70,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.02250283300236333,
+          "steps": 70,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.01820395801041741,
+          "steps": 70,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.01880266699299682,
+          "steps": 70,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 0.018973750004079193,
+          "steps": 70,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.020582708006259054,
+          "steps": 70,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.019522875008988194,
+          "steps": 70,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.019451833999482915,
+          "steps": 70,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.01847708399873227,
+          "steps": 70,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.019099915996775962,
+          "steps": 70,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.019316374993650243,
+          "steps": 70,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.01969033399655018,
+          "steps": 70,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.018117875006282702,
+          "steps": 70,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ]
+    },
+    {
+      "size": 24,
+      "density": "sparse",
+      "index": 127,
+      "tree_late_always": [
+        {
+          "seconds": 0.011158249995787628,
+          "steps": 27,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.01053200000023935,
+          "steps": 27,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.010743500009994023,
+          "steps": 27,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.011833666008897126,
+          "steps": 27,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.011193667000043206,
+          "steps": 27,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.010533041000599042,
+          "steps": 27,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.011347374995239079,
+          "steps": 27,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.010826416008058004,
+          "steps": 27,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.01079800000297837,
+          "steps": 27,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 0.011851208997541107,
+          "steps": 27,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.011251082993112504,
+          "steps": 27,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.011483666996355169,
+          "steps": 27,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.011088250001193956,
+          "steps": 27,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.010945332993287593,
+          "steps": 27,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.01076808299694676,
+          "steps": 27,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ]
+    },
+    {
+      "size": 24,
+      "density": "sparse",
+      "index": 128,
+      "tree_timer": [
+        {
+          "seconds": 0.019791333994362503,
+          "steps": 261,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.019775499997194856,
+          "steps": 261,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.020951541999238543,
+          "steps": 261,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 0.021565957998973317,
+          "steps": 261,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.02067916700616479,
+          "steps": 261,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.02101333400059957,
+          "steps": 261,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.01986766600748524,
+          "steps": 261,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.019663708997541107,
+          "steps": 261,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.020139750005910173,
+          "steps": 261,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.020538584009045735,
+          "steps": 261,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.01986716699320823,
+          "steps": 261,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.020719292006106116,
+          "steps": 261,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.01998737499525305,
+          "steps": 261,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.01965129200834781,
+          "steps": 261,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.02008520800154656,
+          "steps": 261,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ]
+    },
+    {
+      "size": 24,
+      "density": "sparse",
+      "index": 129,
+      "switch": [
+        {
+          "seconds": 0.012744250008836389,
+          "steps": 26,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.012264749995665625,
+          "steps": 26,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.012343499998678453,
+          "steps": 26,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.01210120900941547,
+          "steps": 26,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.01181366600212641,
+          "steps": 26,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.012332667000009678,
+          "steps": 26,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.012119874998461455,
+          "steps": 26,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.01193220900313463,
+          "steps": 26,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.012007708006422035,
+          "steps": 26,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.012358541993307881,
+          "steps": 26,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.012524791993200779,
+          "steps": 26,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.01206379200448282,
+          "steps": 26,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.012374416997772641,
+          "steps": 26,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.01175854199391324,
+          "steps": 26,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.012629250006284565,
+          "steps": 26,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ]
+    },
+    {
+      "size": 24,
+      "density": "sparse",
+      "index": 130,
+      "tree_timer": [
+        {
+          "seconds": 0.012771708003128879,
+          "steps": 31,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.01239745800558012,
+          "steps": 31,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.012338000000454485,
+          "steps": 31,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.012372707991744392,
+          "steps": 31,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.012361417000647634,
+          "steps": 31,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.01231874999939464,
+          "steps": 31,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.012378707993775606,
+          "steps": 31,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.012371459000860341,
+          "steps": 31,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.012327041011303663,
+          "steps": 31,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.012572958003147505,
+          "steps": 31,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.012966374997631647,
+          "steps": 31,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.0123312499927124,
+          "steps": 31,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 0.012944124988280237,
+          "steps": 31,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.012852416999521665,
+          "steps": 31,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.012780499993823469,
+          "steps": 31,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ]
+    },
+    {
+      "size": 24,
+      "density": "sparse",
+      "index": 131,
+      "tree_late_nn": [
+        {
+          "seconds": 0.012223915997310542,
+          "steps": 24,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.011991583000053652,
+          "steps": 24,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.012007291996269487,
+          "steps": 24,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 0.012275459012016654,
+          "steps": 24,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.012185207990114577,
+          "steps": 24,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.012213124995469116,
+          "steps": 24,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.012639083011890762,
+          "steps": 24,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.011927416999242269,
+          "steps": 24,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.01199912499578204,
+          "steps": 24,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.012035291991196573,
+          "steps": 24,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.011955707988818176,
+          "steps": 24,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.012035291001666337,
+          "steps": 24,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.011962707998463884,
+          "steps": 24,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.011835666999104433,
+          "steps": 24,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        },
+        {
+          "seconds": 0.011897374992258847,
+          "steps": 24,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 13
+        }
+      ]
+    },
+    {
+      "size": 32,
+      "density": "dense",
+      "index": 120,
+      "tree": [
+        {
+          "seconds": 0.06714087499130983,
+          "steps": 7669,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 4173
+        },
+        {
+          "seconds": 0.0646200829942245,
+          "steps": 7669,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 4173
+        },
+        {
+          "seconds": 0.06516025000018999,
+          "steps": 7669,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 4173
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.04645025001082104,
+          "steps": 827,
+          "solved": true,
+          "late_seconds": 0.000203792005777359,
+          "early_skip": 470,
+          "late_states": 5,
+          "strong_checks": 5,
+          "late_cuts": 5
+        },
+        {
+          "seconds": 0.044397541001671925,
+          "steps": 827,
+          "solved": true,
+          "late_seconds": 0.00017616499098949134,
+          "early_skip": 470,
+          "late_states": 5,
+          "strong_checks": 5,
+          "late_cuts": 5
+        },
+        {
+          "seconds": 0.04436549999809358,
+          "steps": 827,
+          "solved": true,
+          "late_seconds": 0.00018545900820754468,
+          "early_skip": 470,
+          "late_states": 5,
+          "strong_checks": 5,
+          "late_cuts": 5
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 0.04645770900242496,
+          "steps": 127,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.04594616599206347,
+          "steps": 127,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.04525466699851677,
+          "steps": 127,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.04689208300260361,
+          "steps": 827,
+          "solved": true,
+          "late_seconds": 0.001825332990847528,
+          "early_skip": 470,
+          "late_states": 5,
+          "model_calls": 5,
+          "strong_checks": 5,
+          "late_cuts": 5
+        },
+        {
+          "seconds": 0.04562316701048985,
+          "steps": 827,
+          "solved": true,
+          "late_seconds": 0.0017687919753370807,
+          "early_skip": 470,
+          "late_states": 5,
+          "model_calls": 5,
+          "strong_checks": 5,
+          "late_cuts": 5
+        },
+        {
+          "seconds": 0.04708270799892489,
+          "steps": 827,
+          "solved": true,
+          "late_seconds": 0.001794416006305255,
+          "early_skip": 470,
+          "late_states": 5,
+          "model_calls": 5,
+          "strong_checks": 5,
+          "late_cuts": 5
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.06878908300132025,
+          "steps": 7669,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 4173,
+          "late_states": 68
+        },
+        {
+          "seconds": 0.06752587501250673,
+          "steps": 7669,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 4173,
+          "late_states": 68
+        },
+        {
+          "seconds": 0.06657416699454188,
+          "steps": 7669,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 4173,
+          "late_states": 68
+        }
+      ]
+    },
+    {
+      "size": 32,
+      "density": "dense",
+      "index": 121,
+      "tree_timer": [
+        {
+          "seconds": 0.025992958995630033,
+          "steps": 159,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 27,
+          "late_states": 14
+        },
+        {
+          "seconds": 0.02626316700479947,
+          "steps": 159,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 27,
+          "late_states": 14
+        },
+        {
+          "seconds": 0.026538457997958176,
+          "steps": 159,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 27,
+          "late_states": 14
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 0.02754316700156778,
+          "steps": 154,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.027050584001699463,
+          "steps": 154,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.02734466700349003,
+          "steps": 154,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.03545474998827558,
+          "steps": 159,
+          "solved": true,
+          "late_seconds": 0.009020501966006123,
+          "early_skip": 27,
+          "late_states": 14,
+          "model_calls": 14,
+          "strong_checks": 14,
+          "late_cuts": 0
+        },
+        {
+          "seconds": 0.03482083400012925,
+          "steps": 159,
+          "solved": true,
+          "late_seconds": 0.009004748004372232,
+          "early_skip": 27,
+          "late_states": 14,
+          "model_calls": 14,
+          "strong_checks": 14,
+          "late_cuts": 0
+        },
+        {
+          "seconds": 0.03445333299168851,
+          "steps": 159,
+          "solved": true,
+          "late_seconds": 0.008504499026457779,
+          "early_skip": 27,
+          "late_states": 14,
+          "model_calls": 14,
+          "strong_checks": 14,
+          "late_cuts": 0
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.02620537499024067,
+          "steps": 159,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 27
+        },
+        {
+          "seconds": 0.025958541009458713,
+          "steps": 159,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 27
+        },
+        {
+          "seconds": 0.025797792011871934,
+          "steps": 159,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 27
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.03170329199929256,
+          "steps": 159,
+          "solved": true,
+          "late_seconds": 0.005269667017273605,
+          "early_skip": 27,
+          "late_states": 14,
+          "strong_checks": 14,
+          "late_cuts": 0
+        },
+        {
+          "seconds": 0.0308840420038905,
+          "steps": 159,
+          "solved": true,
+          "late_seconds": 0.004946123008267023,
+          "early_skip": 27,
+          "late_states": 14,
+          "strong_checks": 14,
+          "late_cuts": 0
+        },
+        {
+          "seconds": 0.030766374999075197,
+          "steps": 159,
+          "solved": true,
+          "late_seconds": 0.004765043995575979,
+          "early_skip": 27,
+          "late_states": 14,
+          "strong_checks": 14,
+          "late_cuts": 0
+        }
+      ]
+    },
+    {
+      "size": 32,
+      "density": "dense",
+      "index": 122,
+      "tree_late_always": [
+        {
+          "seconds": 0.4226196660019923,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0032297890284098685,
+          "early_skip": 1884,
+          "late_states": 18,
+          "strong_checks": 18,
+          "late_cuts": 18
+        },
+        {
+          "seconds": 0.4353871670027729,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.003819916964857839,
+          "early_skip": 1884,
+          "late_states": 18,
+          "strong_checks": 18,
+          "late_cuts": 18
+        },
+        {
+          "seconds": 0.41724700000486337,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0032243319874396548,
+          "early_skip": 1884,
+          "late_states": 18,
+          "strong_checks": 18,
+          "late_cuts": 18
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.42465141699358355,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.008837543005938642,
+          "early_skip": 1884,
+          "late_states": 18,
+          "model_calls": 18,
+          "strong_checks": 18,
+          "late_cuts": 18
+        },
+        {
+          "seconds": 0.4235973750037374,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.008918875973904505,
+          "early_skip": 1884,
+          "late_states": 18,
+          "model_calls": 18,
+          "strong_checks": 18,
+          "late_cuts": 18
+        },
+        {
+          "seconds": 0.42337591700197663,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.008835042011924088,
+          "early_skip": 1884,
+          "late_states": 18,
+          "model_calls": 18,
+          "strong_checks": 18,
+          "late_cuts": 18
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.3971630830055801,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 2459,
+          "late_states": 36
+        },
+        {
+          "seconds": 0.3950037920003524,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 2459,
+          "late_states": 36
+        },
+        {
+          "seconds": 0.3943299999955343,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 2459,
+          "late_states": 36
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 0.5363260409940267,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.5274428749980871,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.525778374998481,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.3946517500007758,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 2459
+        },
+        {
+          "seconds": 0.39550587499979883,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 2459
+        },
+        {
+          "seconds": 0.39465529199515004,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 2459
+        }
+      ]
+    },
+    {
+      "size": 32,
+      "density": "dense",
+      "index": 123,
+      "tree_timer": [
+        {
+          "seconds": 0.09258208400569856,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 4007,
+          "late_states": 8
+        },
+        {
+          "seconds": 0.09208516699436586,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 4007,
+          "late_states": 8
+        },
+        {
+          "seconds": 0.09763966599712148,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 4007,
+          "late_states": 8
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.09385854199354071,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.00015599899052176625,
+          "early_skip": 4010,
+          "late_states": 8,
+          "strong_checks": 8,
+          "late_cuts": 8
+        },
+        {
+          "seconds": 0.09306295799615327,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.00015187398821581155,
+          "early_skip": 4010,
+          "late_states": 8,
+          "strong_checks": 8,
+          "late_cuts": 8
+        },
+        {
+          "seconds": 0.09446108300471678,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.00018412699864711612,
+          "early_skip": 4010,
+          "late_states": 8,
+          "strong_checks": 8,
+          "late_cuts": 8
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 0.7632762919965899,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.766325707998476,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.7774170000047889,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.09142566699301824,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 4007
+        },
+        {
+          "seconds": 0.09148183300567325,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 4007
+        },
+        {
+          "seconds": 0.0928898330021184,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 4007
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.09568650000437628,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.002713500027311966,
+          "early_skip": 4010,
+          "late_states": 8,
+          "model_calls": 8,
+          "strong_checks": 8,
+          "late_cuts": 8
+        },
+        {
+          "seconds": 0.09547412500251085,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.002645124972332269,
+          "early_skip": 4010,
+          "late_states": 8,
+          "model_calls": 8,
+          "strong_checks": 8,
+          "late_cuts": 8
+        },
+        {
+          "seconds": 0.09471279100398533,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0026464999828021973,
+          "early_skip": 4010,
+          "late_states": 8,
+          "model_calls": 8,
+          "strong_checks": 8,
+          "late_cuts": 8
+        }
+      ]
+    },
+    {
+      "size": 32,
+      "density": "dense",
+      "index": 124,
+      "tree_late_nn": [
+        {
+          "seconds": 0.059590125005343,
+          "steps": 6831,
+          "solved": true,
+          "late_seconds": 0.01316137396497652,
+          "early_skip": 3694,
+          "late_states": 52,
+          "model_calls": 52
+        },
+        {
+          "seconds": 0.058937333000358194,
+          "steps": 6831,
+          "solved": true,
+          "late_seconds": 0.013102458993671462,
+          "early_skip": 3694,
+          "late_states": 52,
+          "model_calls": 52
+        },
+        {
+          "seconds": 0.05977908399654552,
+          "steps": 6831,
+          "solved": true,
+          "late_seconds": 0.013226332026533782,
+          "early_skip": 3694,
+          "late_states": 52,
+          "model_calls": 52
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 0.03067429100337904,
+          "steps": 192,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.029559874994447455,
+          "steps": 192,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.030026207998162135,
+          "steps": 192,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.04595937501289882,
+          "steps": 6831,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 3694,
+          "late_states": 52
+        },
+        {
+          "seconds": 0.04549191700061783,
+          "steps": 6831,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 3694,
+          "late_states": 52
+        },
+        {
+          "seconds": 0.04691291599010583,
+          "steps": 6831,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 3694,
+          "late_states": 52
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.026992874991265126,
+          "steps": 590,
+          "solved": true,
+          "late_seconds": 0.006169872009195387,
+          "early_skip": 350,
+          "late_states": 7,
+          "strong_checks": 7,
+          "late_cuts": 3
+        },
+        {
+          "seconds": 0.02693658300267998,
+          "steps": 590,
+          "solved": true,
+          "late_seconds": 0.0061648350092582405,
+          "early_skip": 350,
+          "late_states": 7,
+          "strong_checks": 7,
+          "late_cuts": 3
+        },
+        {
+          "seconds": 0.026796374993864447,
+          "steps": 590,
+          "solved": true,
+          "late_seconds": 0.006248749006772414,
+          "early_skip": 350,
+          "late_states": 7,
+          "strong_checks": 7,
+          "late_cuts": 3
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.04432304100191686,
+          "steps": 6831,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 3694
+        },
+        {
+          "seconds": 0.04488358298840467,
+          "steps": 6831,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 3694
+        },
+        {
+          "seconds": 0.04525699999067001,
+          "steps": 6831,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 3694
+        }
+      ]
+    },
+    {
+      "size": 32,
+      "density": "dense",
+      "index": 125,
+      "switch": [
+        {
+          "seconds": 0.01849308300006669,
+          "steps": 42,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.017921042002853937,
+          "steps": 42,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.018037457994068973,
+          "steps": 42,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.017421000011381693,
+          "steps": 47,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 24
+        },
+        {
+          "seconds": 0.01683200000843499,
+          "steps": 47,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 24
+        },
+        {
+          "seconds": 0.01685941700998228,
+          "steps": 47,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 24
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.017253750003874302,
+          "steps": 47,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 24
+        },
+        {
+          "seconds": 0.01697345799766481,
+          "steps": 47,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 24
+        },
+        {
+          "seconds": 0.01696954100043513,
+          "steps": 47,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 24
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.01798879100533668,
+          "steps": 47,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 24
+        },
+        {
+          "seconds": 0.01816237499588169,
+          "steps": 47,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 24
+        },
+        {
+          "seconds": 0.01779458399687428,
+          "steps": 47,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 24
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.01744479099579621,
+          "steps": 47,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 24
+        },
+        {
+          "seconds": 0.016817458003060892,
+          "steps": 47,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 24
+        },
+        {
+          "seconds": 0.016990500007523224,
+          "steps": 47,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 24
+        }
+      ]
+    },
+    {
+      "size": 32,
+      "density": "dense",
+      "index": 126,
+      "switch": [
+        {
+          "seconds": 1.954729374992894,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 1.9200459999992745,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 1.9285524580045603,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.32381108299887273,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.026242789899697527,
+          "early_skip": 3294,
+          "late_states": 101,
+          "model_calls": 101
+        },
+        {
+          "seconds": 0.3142492499900982,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.02613649790873751,
+          "early_skip": 3294,
+          "late_states": 101,
+          "model_calls": 101
+        },
+        {
+          "seconds": 0.3131088749942137,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.026054831061628647,
+          "early_skip": 3294,
+          "late_states": 101,
+          "model_calls": 101
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.29151987499790266,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 3294,
+          "late_states": 101
+        },
+        {
+          "seconds": 0.28829704099916853,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 3294,
+          "late_states": 101
+        },
+        {
+          "seconds": 0.2866298330045538,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 3294,
+          "late_states": 101
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.28888558300968725,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 3294
+        },
+        {
+          "seconds": 0.28534175000095274,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 3294
+        },
+        {
+          "seconds": 0.28506891599681694,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 3294
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.7990629580017412,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.008511962048942223,
+          "early_skip": 2442,
+          "late_states": 61,
+          "strong_checks": 61,
+          "late_cuts": 61
+        },
+        {
+          "seconds": 0.7938064589980058,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.007851586080505513,
+          "early_skip": 2442,
+          "late_states": 61,
+          "strong_checks": 61,
+          "late_cuts": 61
+        },
+        {
+          "seconds": 0.7968349580041831,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.008280711059342138,
+          "early_skip": 2442,
+          "late_states": 61,
+          "strong_checks": 61,
+          "late_cuts": 61
+        }
+      ]
+    },
+    {
+      "size": 32,
+      "density": "dense",
+      "index": 127,
+      "tree_late_nn": [
+        {
+          "seconds": 0.021042916996520944,
+          "steps": 33,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 21
+        },
+        {
+          "seconds": 0.02094362500065472,
+          "steps": 33,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 21
+        },
+        {
+          "seconds": 0.02086937500280328,
+          "steps": 33,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 21
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.0209912910067942,
+          "steps": 33,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 21
+        },
+        {
+          "seconds": 0.02085724999778904,
+          "steps": 33,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 21
+        },
+        {
+          "seconds": 0.020807458000490442,
+          "steps": 33,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 21
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.022002583005814813,
+          "steps": 33,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 21
+        },
+        {
+          "seconds": 0.021285583992721513,
+          "steps": 33,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 21
+        },
+        {
+          "seconds": 0.020851207998930477,
+          "steps": 33,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 21
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.020945750002283603,
+          "steps": 33,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 21
+        },
+        {
+          "seconds": 0.02141283299715724,
+          "steps": 33,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 21
+        },
+        {
+          "seconds": 0.020848375002969988,
+          "steps": 33,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 21
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 0.02238062499964144,
+          "steps": 33,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.022280790988588706,
+          "steps": 33,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.022091250008088537,
+          "steps": 33,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ]
+    },
+    {
+      "size": 32,
+      "density": "dense",
+      "index": 128,
+      "switch": [
+        {
+          "seconds": 0.027898292013560422,
+          "steps": 40,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.027843500007293187,
+          "steps": 40,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.028001042010146193,
+          "steps": 40,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.02646225001080893,
+          "steps": 103,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 59
+        },
+        {
+          "seconds": 0.026515707999351434,
+          "steps": 103,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 59
+        },
+        {
+          "seconds": 0.026599709002766758,
+          "steps": 103,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 59
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.02649474999634549,
+          "steps": 103,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 59
+        },
+        {
+          "seconds": 0.027039166001486592,
+          "steps": 103,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 59
+        },
+        {
+          "seconds": 0.026634333000401966,
+          "steps": 103,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 59
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.02673512500768993,
+          "steps": 103,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 59
+        },
+        {
+          "seconds": 0.026342333003412932,
+          "steps": 103,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 59
+        },
+        {
+          "seconds": 0.026555791002465412,
+          "steps": 103,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 59
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.026806958005181514,
+          "steps": 103,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 59
+        },
+        {
+          "seconds": 0.026476875005755574,
+          "steps": 103,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 59
+        },
+        {
+          "seconds": 0.026533458003541455,
+          "steps": 103,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 59
+        }
+      ]
+    },
+    {
+      "size": 32,
+      "density": "dense",
+      "index": 129,
+      "tree_late_always": [
+        {
+          "seconds": 0.07945104199461639,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.004297411025618203,
+          "early_skip": 2342,
+          "late_states": 76,
+          "strong_checks": 76,
+          "late_cuts": 76
+        },
+        {
+          "seconds": 0.08333625001250766,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.004265202951501124,
+          "early_skip": 2342,
+          "late_states": 76,
+          "strong_checks": 76,
+          "late_cuts": 76
+        },
+        {
+          "seconds": 0.07959954200487118,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.004310541917220689,
+          "early_skip": 2342,
+          "late_states": 76,
+          "strong_checks": 76,
+          "late_cuts": 76
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 0.24070062499959022,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.24027908300922718,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.2411277500068536,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.06611825000436511,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 1923
+        },
+        {
+          "seconds": 0.06614504099707119,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 1923
+        },
+        {
+          "seconds": 0.06604683300247416,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 1923
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.06820387500920333,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 1923,
+          "late_states": 46
+        },
+        {
+          "seconds": 0.06699383299564943,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 1923,
+          "late_states": 46
+        },
+        {
+          "seconds": 0.06697816700034309,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 1923,
+          "late_states": 46
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.07992499999818392,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.012439998041372746,
+          "early_skip": 1923,
+          "late_states": 46,
+          "model_calls": 46
+        },
+        {
+          "seconds": 0.07960237498627976,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.012361377055640332,
+          "early_skip": 1923,
+          "late_states": 46,
+          "model_calls": 46
+        },
+        {
+          "seconds": 0.08013837499311194,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.012411418007104658,
+          "early_skip": 1923,
+          "late_states": 46,
+          "model_calls": 46
+        }
+      ]
+    },
+    {
+      "size": 32,
+      "density": "dense",
+      "index": 130,
+      "tree_timer": [
+        {
+          "seconds": 0.026639999996405095,
+          "steps": 95,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 34
+        },
+        {
+          "seconds": 0.026467874995432794,
+          "steps": 95,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 34
+        },
+        {
+          "seconds": 0.026521665990003385,
+          "steps": 95,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 34
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.026841291997698136,
+          "steps": 95,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 34
+        },
+        {
+          "seconds": 0.026443082999321632,
+          "steps": 95,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 34
+        },
+        {
+          "seconds": 0.02652966699679382,
+          "steps": 95,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 34
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.02842054099892266,
+          "steps": 95,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 34
+        },
+        {
+          "seconds": 0.026993583000148647,
+          "steps": 95,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 34
+        },
+        {
+          "seconds": 0.026556166994851083,
+          "steps": 95,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 34
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.02662254100141581,
+          "steps": 95,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 34
+        },
+        {
+          "seconds": 0.026560250000329688,
+          "steps": 95,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 34
+        },
+        {
+          "seconds": 0.02664050000021234,
+          "steps": 95,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 34
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 0.030157166998833418,
+          "steps": 73,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.028182667010696605,
+          "steps": 73,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.028079374998924322,
+          "steps": 73,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ]
+    },
+    {
+      "size": 32,
+      "density": "dense",
+      "index": 131,
+      "switch": [
+        {
+          "seconds": 0.11887062499590684,
+          "steps": 271,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.1192014590051258,
+          "steps": 271,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.11849708399677183,
+          "steps": 271,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.1215726660011569,
+          "steps": 470,
+          "solved": true,
+          "late_seconds": 0.007532499032095075,
+          "early_skip": 172,
+          "late_states": 9,
+          "model_calls": 9,
+          "strong_checks": 9,
+          "late_cuts": 1
+        },
+        {
+          "seconds": 0.12011045801045839,
+          "steps": 470,
+          "solved": true,
+          "late_seconds": 0.0075161240238230675,
+          "early_skip": 172,
+          "late_states": 9,
+          "model_calls": 9,
+          "strong_checks": 9,
+          "late_cuts": 1
+        },
+        {
+          "seconds": 0.12002966699947137,
+          "steps": 470,
+          "solved": true,
+          "late_seconds": 0.007706125994445756,
+          "early_skip": 172,
+          "late_states": 9,
+          "model_calls": 9,
+          "strong_checks": 9,
+          "late_cuts": 1
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.11398937500780448,
+          "steps": 492,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 187,
+          "late_states": 10
+        },
+        {
+          "seconds": 0.11292533300002106,
+          "steps": 492,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 187,
+          "late_states": 10
+        },
+        {
+          "seconds": 0.11272183399705682,
+          "steps": 492,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 187,
+          "late_states": 10
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.11381820900714956,
+          "steps": 492,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 187
+        },
+        {
+          "seconds": 0.1127040409919573,
+          "steps": 492,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 187
+        },
+        {
+          "seconds": 0.11255654199339915,
+          "steps": 492,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 187
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.11810712500300724,
+          "steps": 470,
+          "solved": true,
+          "late_seconds": 0.004935375021887012,
+          "early_skip": 172,
+          "late_states": 9,
+          "strong_checks": 9,
+          "late_cuts": 1
+        },
+        {
+          "seconds": 0.11762599999201484,
+          "steps": 470,
+          "solved": true,
+          "late_seconds": 0.004992877002223395,
+          "early_skip": 172,
+          "late_states": 9,
+          "strong_checks": 9,
+          "late_cuts": 1
+        },
+        {
+          "seconds": 0.11803362499631476,
+          "steps": 470,
+          "solved": true,
+          "late_seconds": 0.0050434599979780614,
+          "early_skip": 172,
+          "late_states": 9,
+          "strong_checks": 9,
+          "late_cuts": 1
+        }
+      ]
+    },
+    {
+      "size": 32,
+      "density": "sparse",
+      "index": 120,
+      "tree_late_always": [
+        {
+          "seconds": 0.02502841700334102,
+          "steps": 211,
+          "solved": true,
+          "late_seconds": 0.00662220899539534,
+          "early_skip": 134,
+          "late_states": 2,
+          "strong_checks": 2,
+          "late_cuts": 0
+        },
+        {
+          "seconds": 0.024686584001756273,
+          "steps": 211,
+          "solved": true,
+          "late_seconds": 0.006333126002573408,
+          "early_skip": 134,
+          "late_states": 2,
+          "strong_checks": 2,
+          "late_cuts": 0
+        },
+        {
+          "seconds": 0.024711040998226963,
+          "steps": 211,
+          "solved": true,
+          "late_seconds": 0.006457458002842031,
+          "early_skip": 134,
+          "late_states": 2,
+          "strong_checks": 2,
+          "late_cuts": 0
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.018383749993517995,
+          "steps": 211,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 134,
+          "late_states": 2
+        },
+        {
+          "seconds": 0.01839733299857471,
+          "steps": 211,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 134,
+          "late_states": 2
+        },
+        {
+          "seconds": 0.01945020900166128,
+          "steps": 211,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 134,
+          "late_states": 2
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.01871608299552463,
+          "steps": 211,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 134
+        },
+        {
+          "seconds": 0.018416582999634556,
+          "steps": 211,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 134
+        },
+        {
+          "seconds": 0.018164207998779602,
+          "steps": 211,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 134
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 0.018859624993638135,
+          "steps": 211,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.018991500008269213,
+          "steps": 211,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.018827624997356907,
+          "steps": 211,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.02665829200122971,
+          "steps": 211,
+          "solved": true,
+          "late_seconds": 0.007077958987792954,
+          "early_skip": 134,
+          "late_states": 2,
+          "model_calls": 2,
+          "strong_checks": 2,
+          "late_cuts": 0
+        },
+        {
+          "seconds": 0.025578499989933334,
+          "steps": 211,
+          "solved": true,
+          "late_seconds": 0.007107042983989231,
+          "early_skip": 134,
+          "late_states": 2,
+          "model_calls": 2,
+          "strong_checks": 2,
+          "late_cuts": 0
+        },
+        {
+          "seconds": 0.025378833001013845,
+          "steps": 211,
+          "solved": true,
+          "late_seconds": 0.006964582993532531,
+          "early_skip": 134,
+          "late_states": 2,
+          "model_calls": 2,
+          "strong_checks": 2,
+          "late_cuts": 0
+        }
+      ]
+    },
+    {
+      "size": 32,
+      "density": "sparse",
+      "index": 121,
+      "switch": [
+        {
+          "seconds": 0.01674875000026077,
+          "steps": 65,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.016508375003468245,
+          "steps": 65,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.016535583010409027,
+          "steps": 65,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.01541937499132473,
+          "steps": 65,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 25
+        },
+        {
+          "seconds": 0.015375582996057346,
+          "steps": 65,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 25
+        },
+        {
+          "seconds": 0.015373500005807728,
+          "steps": 65,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 25
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.015380458004074171,
+          "steps": 65,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 25
+        },
+        {
+          "seconds": 0.015351958994870074,
+          "steps": 65,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 25
+        },
+        {
+          "seconds": 0.015368791995570064,
+          "steps": 65,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 25
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.015463415998965502,
+          "steps": 65,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 25
+        },
+        {
+          "seconds": 0.015345958003308624,
+          "steps": 65,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 25
+        },
+        {
+          "seconds": 0.015323708998039365,
+          "steps": 65,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 25
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.01586200000019744,
+          "steps": 65,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 25
+        },
+        {
+          "seconds": 0.016480292004416697,
+          "steps": 65,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 25
+        },
+        {
+          "seconds": 0.0153427500044927,
+          "steps": 65,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 25
+        }
+      ]
+    },
+    {
+      "size": 32,
+      "density": "sparse",
+      "index": 122,
+      "tree_late_always": [
+        {
+          "seconds": 0.010998124998877756,
+          "steps": 37,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 21
+        },
+        {
+          "seconds": 0.010038249994977377,
+          "steps": 37,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 21
+        },
+        {
+          "seconds": 0.010743042003014125,
+          "steps": 37,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 21
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.010044000009656884,
+          "steps": 37,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 21
+        },
+        {
+          "seconds": 0.010048124997410923,
+          "steps": 37,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 21
+        },
+        {
+          "seconds": 0.010117957994225435,
+          "steps": 37,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 21
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 0.011437374996603467,
+          "steps": 37,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.01105104100133758,
+          "steps": 37,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.01116287500190083,
+          "steps": 37,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.01010112500807736,
+          "steps": 37,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 21
+        },
+        {
+          "seconds": 0.01001012499909848,
+          "steps": 37,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 21
+        },
+        {
+          "seconds": 0.01018391600518953,
+          "steps": 37,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 21
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.010123375002876855,
+          "steps": 37,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 21
+        },
+        {
+          "seconds": 0.01005779200932011,
+          "steps": 37,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 21
+        },
+        {
+          "seconds": 0.01005741699191276,
+          "steps": 37,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 21
+        }
+      ]
+    },
+    {
+      "size": 32,
+      "density": "sparse",
+      "index": 123,
+      "tree_late_nn": [
+        {
+          "seconds": 0.020179625003947876,
+          "steps": 162,
+          "solved": true,
+          "late_seconds": 0.006274624989600852,
+          "early_skip": 56,
+          "late_states": 15,
+          "model_calls": 15,
+          "strong_checks": 8,
+          "late_cuts": 1
+        },
+        {
+          "seconds": 0.021364916989114136,
+          "steps": 162,
+          "solved": true,
+          "late_seconds": 0.00662104100047145,
+          "early_skip": 56,
+          "late_states": 15,
+          "model_calls": 15,
+          "strong_checks": 8,
+          "late_cuts": 1
+        },
+        {
+          "seconds": 0.02062845800537616,
+          "steps": 162,
+          "solved": true,
+          "late_seconds": 0.006437671007006429,
+          "early_skip": 56,
+          "late_states": 15,
+          "model_calls": 15,
+          "strong_checks": 8,
+          "late_cuts": 1
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.018401583001832478,
+          "steps": 2202,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 589,
+          "late_states": 22
+        },
+        {
+          "seconds": 0.017505416995845735,
+          "steps": 2202,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 589,
+          "late_states": 22
+        },
+        {
+          "seconds": 0.017270916010602377,
+          "steps": 2202,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 589,
+          "late_states": 22
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.017290874995524064,
+          "steps": 2202,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 589
+        },
+        {
+          "seconds": 0.017002084001433104,
+          "steps": 2202,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 589
+        },
+        {
+          "seconds": 0.017931833004695363,
+          "steps": 2202,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 589
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.022682875001919456,
+          "steps": 162,
+          "solved": true,
+          "late_seconds": 0.008637208011350594,
+          "early_skip": 56,
+          "late_states": 15,
+          "strong_checks": 15,
+          "late_cuts": 1
+        },
+        {
+          "seconds": 0.023125417006667703,
+          "steps": 162,
+          "solved": true,
+          "late_seconds": 0.008709249988896772,
+          "early_skip": 56,
+          "late_states": 15,
+          "strong_checks": 15,
+          "late_cuts": 1
+        },
+        {
+          "seconds": 0.022688500001095235,
+          "steps": 162,
+          "solved": true,
+          "late_seconds": 0.008672080977703445,
+          "early_skip": 56,
+          "late_states": 15,
+          "strong_checks": 15,
+          "late_cuts": 1
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 0.04081700000097044,
+          "steps": 618,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.039196666999487206,
+          "steps": 618,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.03913245799776632,
+          "steps": 618,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ]
+    },
+    {
+      "size": 32,
+      "density": "sparse",
+      "index": 124,
+      "tree": [
+        {
+          "seconds": 0.006093832998885773,
+          "steps": 43,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 22
+        },
+        {
+          "seconds": 0.0061049999931128696,
+          "steps": 43,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 22
+        },
+        {
+          "seconds": 0.006097291989135556,
+          "steps": 43,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 22
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.006596124992938712,
+          "steps": 43,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 22
+        },
+        {
+          "seconds": 0.006091459013987333,
+          "steps": 43,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 22
+        },
+        {
+          "seconds": 0.006109250010922551,
+          "steps": 43,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 22
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.006177624993142672,
+          "steps": 43,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 22
+        },
+        {
+          "seconds": 0.0060880000091856346,
+          "steps": 43,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 22
+        },
+        {
+          "seconds": 0.006128583001554944,
+          "steps": 43,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 22
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 0.007098500005668029,
+          "steps": 41,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.007023166996077634,
+          "steps": 41,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.007065624988172203,
+          "steps": 41,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.006550083999172784,
+          "steps": 43,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 22
+        },
+        {
+          "seconds": 0.006781333999242634,
+          "steps": 43,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 22
+        },
+        {
+          "seconds": 0.006080209001083858,
+          "steps": 43,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 22
+        }
+      ]
+    },
+    {
+      "size": 32,
+      "density": "sparse",
+      "index": 125,
+      "tree": [
+        {
+          "seconds": 0.04555866699956823,
+          "steps": 3351,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 1291
+        },
+        {
+          "seconds": 0.04565045800700318,
+          "steps": 3351,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 1291
+        },
+        {
+          "seconds": 0.045510249998187646,
+          "steps": 3351,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 1291
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.05019716599781532,
+          "steps": 3351,
+          "solved": true,
+          "late_seconds": 0.0018577490409370512,
+          "early_skip": 1291,
+          "late_states": 6,
+          "model_calls": 6
+        },
+        {
+          "seconds": 0.048031958998763,
+          "steps": 3351,
+          "solved": true,
+          "late_seconds": 0.0018910429935203865,
+          "early_skip": 1291,
+          "late_states": 6,
+          "model_calls": 6
+        },
+        {
+          "seconds": 0.04768295800022315,
+          "steps": 3351,
+          "solved": true,
+          "late_seconds": 0.001773582014720887,
+          "early_skip": 1291,
+          "late_states": 6,
+          "model_calls": 6
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.045851375005440786,
+          "steps": 3351,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 1291,
+          "late_states": 6
+        },
+        {
+          "seconds": 0.04653908300679177,
+          "steps": 3351,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 1291,
+          "late_states": 6
+        },
+        {
+          "seconds": 0.04659391699533444,
+          "steps": 3351,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 1291,
+          "late_states": 6
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 0.14046012501057703,
+          "steps": 1977,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.14113183299195953,
+          "steps": 1977,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.14451508299680427,
+          "steps": 1977,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.023695790994679555,
+          "steps": 829,
+          "solved": true,
+          "late_seconds": 0.00018195896700490266,
+          "early_skip": 331,
+          "late_states": 6,
+          "strong_checks": 6,
+          "late_cuts": 6
+        },
+        {
+          "seconds": 0.023889167001470923,
+          "steps": 829,
+          "solved": true,
+          "late_seconds": 0.0001785010244930163,
+          "early_skip": 331,
+          "late_states": 6,
+          "strong_checks": 6,
+          "late_cuts": 6
+        },
+        {
+          "seconds": 0.02419733299757354,
+          "steps": 829,
+          "solved": true,
+          "late_seconds": 0.00017695901624392718,
+          "early_skip": 331,
+          "late_states": 6,
+          "strong_checks": 6,
+          "late_cuts": 6
+        }
+      ]
+    },
+    {
+      "size": 32,
+      "density": "sparse",
+      "index": 126,
+      "tree_late_nn": [
+        {
+          "seconds": 0.016054167004767805,
+          "steps": 136,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 44
+        },
+        {
+          "seconds": 0.015319708007154986,
+          "steps": 136,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 44
+        },
+        {
+          "seconds": 0.015297207995899953,
+          "steps": 136,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 44
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 0.01759324999875389,
+          "steps": 87,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.01743704099499155,
+          "steps": 87,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.017444249999243766,
+          "steps": 87,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.015341209000325762,
+          "steps": 136,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 44
+        },
+        {
+          "seconds": 0.015273500001057982,
+          "steps": 136,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 44
+        },
+        {
+          "seconds": 0.016151292002177797,
+          "steps": 136,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 44
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.015451291998033412,
+          "steps": 136,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 44
+        },
+        {
+          "seconds": 0.015318582998588681,
+          "steps": 136,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 44
+        },
+        {
+          "seconds": 0.015379457996459678,
+          "steps": 136,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 44
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.016912916995352134,
+          "steps": 136,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 44
+        },
+        {
+          "seconds": 0.015392041997984052,
+          "steps": 136,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 44
+        },
+        {
+          "seconds": 0.01523224999255035,
+          "steps": 136,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 44
+        }
+      ]
+    },
+    {
+      "size": 32,
+      "density": "sparse",
+      "index": 127,
+      "tree": [
+        {
+          "seconds": 0.03671258399845101,
+          "steps": 89,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 22
+        },
+        {
+          "seconds": 0.036464291013544425,
+          "steps": 89,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 22
+        },
+        {
+          "seconds": 0.03699304199835751,
+          "steps": 89,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 22
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.036970667002606206,
+          "steps": 89,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 22
+        },
+        {
+          "seconds": 0.03667658299673349,
+          "steps": 89,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 22
+        },
+        {
+          "seconds": 0.03659441698982846,
+          "steps": 89,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 22
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 0.03760395800054539,
+          "steps": 88,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.03750687499996275,
+          "steps": 88,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.03739712499373127,
+          "steps": 88,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.037597957998514175,
+          "steps": 89,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 22
+        },
+        {
+          "seconds": 0.036512582999421284,
+          "steps": 89,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 22
+        },
+        {
+          "seconds": 0.03649095800938085,
+          "steps": 89,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 22
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.03712962499412242,
+          "steps": 89,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 22
+        },
+        {
+          "seconds": 0.03656120899540838,
+          "steps": 89,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 22
+        },
+        {
+          "seconds": 0.036722666991408914,
+          "steps": 89,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 22
+        }
+      ]
+    },
+    {
+      "size": 32,
+      "density": "sparse",
+      "index": 128,
+      "switch": [
+        {
+          "seconds": 0.03727729199454188,
+          "steps": 2830,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.037009042003774084,
+          "steps": 2830,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.03779879199282732,
+          "steps": 2830,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.02084012499835808,
+          "steps": 7195,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 2778
+        },
+        {
+          "seconds": 0.02091637499688659,
+          "steps": 7195,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 2778
+        },
+        {
+          "seconds": 0.021082250008475967,
+          "steps": 7195,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 2778
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.01927387499017641,
+          "steps": 375,
+          "solved": true,
+          "late_seconds": 0.006122669001342729,
+          "early_skip": 150,
+          "late_states": 17,
+          "strong_checks": 17,
+          "late_cuts": 2
+        },
+        {
+          "seconds": 0.01898412499576807,
+          "steps": 375,
+          "solved": true,
+          "late_seconds": 0.006062581014703028,
+          "early_skip": 150,
+          "late_states": 17,
+          "strong_checks": 17,
+          "late_cuts": 2
+        },
+        {
+          "seconds": 0.01978395901096519,
+          "steps": 375,
+          "solved": true,
+          "late_seconds": 0.006327542025246657,
+          "early_skip": 150,
+          "late_states": 17,
+          "strong_checks": 17,
+          "late_cuts": 2
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.02164133300539106,
+          "steps": 7195,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 2778,
+          "late_states": 21
+        },
+        {
+          "seconds": 0.02204554100171663,
+          "steps": 7195,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 2778,
+          "late_states": 21
+        },
+        {
+          "seconds": 0.0226851670013275,
+          "steps": 7195,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 2778,
+          "late_states": 21
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.026761165994685143,
+          "steps": 7195,
+          "solved": true,
+          "late_seconds": 0.0048210849781753495,
+          "early_skip": 2778,
+          "late_states": 21,
+          "model_calls": 21
+        },
+        {
+          "seconds": 0.02676154200162273,
+          "steps": 7195,
+          "solved": true,
+          "late_seconds": 0.004804081982001662,
+          "early_skip": 2778,
+          "late_states": 21,
+          "model_calls": 21
+        },
+        {
+          "seconds": 0.02721516699239146,
+          "steps": 7195,
+          "solved": true,
+          "late_seconds": 0.004879625004832633,
+          "early_skip": 2778,
+          "late_states": 21,
+          "model_calls": 21
+        }
+      ]
+    },
+    {
+      "size": 32,
+      "density": "sparse",
+      "index": 129,
+      "tree": [
+        {
+          "seconds": 0.07827587499923538,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 4630
+        },
+        {
+          "seconds": 0.08011291599541437,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 4630
+        },
+        {
+          "seconds": 0.08048750000307336,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 4630
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.07968820899259299,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 4630,
+          "late_states": 23
+        },
+        {
+          "seconds": 0.08262950000062119,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 4630,
+          "late_states": 23
+        },
+        {
+          "seconds": 0.08208870800444856,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 4630,
+          "late_states": 23
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 0.31867454199527856,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.32568866599467583,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.393915124994237,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.08737045800080523,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.006657461010036059,
+          "early_skip": 4630,
+          "late_states": 23,
+          "model_calls": 23
+        },
+        {
+          "seconds": 0.09036062500672415,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.006973998009925708,
+          "early_skip": 4630,
+          "late_states": 23,
+          "model_calls": 23
+        },
+        {
+          "seconds": 0.08751858299365267,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.006716169009450823,
+          "early_skip": 4630,
+          "late_states": 23,
+          "model_calls": 23
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.19163737499911804,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.09580199801712297,
+          "early_skip": 4955,
+          "late_states": 31,
+          "strong_checks": 31,
+          "late_cuts": 31
+        },
+        {
+          "seconds": 0.19671433299663477,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.09974908296135254,
+          "early_skip": 4955,
+          "late_states": 31,
+          "strong_checks": 31,
+          "late_cuts": 31
+        },
+        {
+          "seconds": 0.19013250000716653,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0960904149687849,
+          "early_skip": 4955,
+          "late_states": 31,
+          "strong_checks": 31,
+          "late_cuts": 31
+        }
+      ]
+    },
+    {
+      "size": 32,
+      "density": "sparse",
+      "index": 130,
+      "tree_late_nn": [
+        {
+          "seconds": 0.043126167001901194,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.01837878800870385,
+          "early_skip": 1055,
+          "late_states": 98,
+          "model_calls": 98,
+          "strong_checks": 77,
+          "late_cuts": 77
+        },
+        {
+          "seconds": 0.04284216699306853,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.018252575915539637,
+          "early_skip": 1055,
+          "late_states": 98,
+          "model_calls": 98,
+          "strong_checks": 77,
+          "late_cuts": 77
+        },
+        {
+          "seconds": 0.04222704199492,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.01813820299867075,
+          "early_skip": 1055,
+          "late_states": 98,
+          "model_calls": 98,
+          "strong_checks": 77,
+          "late_cuts": 77
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 0.016919874993618578,
+          "steps": 37,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.01648262499656994,
+          "steps": 37,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.01609137500054203,
+          "steps": 37,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.022687667005811818,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 868
+        },
+        {
+          "seconds": 0.02245283299998846,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 868
+        },
+        {
+          "seconds": 0.022534333998919465,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 868
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.038418583004386164,
+          "steps": 165,
+          "solved": true,
+          "late_seconds": 0.022865582010126673,
+          "early_skip": 36,
+          "late_states": 16,
+          "strong_checks": 16,
+          "late_cuts": 1
+        },
+        {
+          "seconds": 0.043085750003228895,
+          "steps": 165,
+          "solved": true,
+          "late_seconds": 0.02753979101544246,
+          "early_skip": 36,
+          "late_states": 16,
+          "strong_checks": 16,
+          "late_cuts": 1
+        },
+        {
+          "seconds": 0.03895287499472033,
+          "steps": 165,
+          "solved": true,
+          "late_seconds": 0.023060707972035743,
+          "early_skip": 36,
+          "late_states": 16,
+          "strong_checks": 16,
+          "late_cuts": 1
+        }
+      ],
+      "tree_timer": [
+        {
+          "seconds": 0.02341616699413862,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 868,
+          "late_states": 49
+        },
+        {
+          "seconds": 0.029947332994197495,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 868,
+          "late_states": 49
+        },
+        {
+          "seconds": 0.022893417000886984,
+          "steps": 10000,
+          "solved": false,
+          "late_seconds": 0.0,
+          "early_skip": 868,
+          "late_states": 49
+        }
+      ]
+    },
+    {
+      "size": 32,
+      "density": "sparse",
+      "index": 131,
+      "tree_timer": [
+        {
+          "seconds": 0.02228695798839908,
+          "steps": 87,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 21
+        },
+        {
+          "seconds": 0.02298033400438726,
+          "steps": 87,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 21
+        },
+        {
+          "seconds": 0.02231954199669417,
+          "steps": 87,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 21
+        }
+      ],
+      "switch": [
+        {
+          "seconds": 0.023118708995752968,
+          "steps": 87,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.022372624996933155,
+          "steps": 87,
+          "solved": true,
+          "late_seconds": 0.0
+        },
+        {
+          "seconds": 0.022594374997424893,
+          "steps": 87,
+          "solved": true,
+          "late_seconds": 0.0
+        }
+      ],
+      "tree_late_nn": [
+        {
+          "seconds": 0.02207125000131782,
+          "steps": 87,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 21
+        },
+        {
+          "seconds": 0.022130249999463558,
+          "steps": 87,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 21
+        },
+        {
+          "seconds": 0.022309332998702303,
+          "steps": 87,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 21
+        }
+      ],
+      "tree": [
+        {
+          "seconds": 0.022305874997982755,
+          "steps": 87,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 21
+        },
+        {
+          "seconds": 0.02248683299694676,
+          "steps": 87,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 21
+        },
+        {
+          "seconds": 0.022158167004818097,
+          "steps": 87,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 21
+        }
+      ],
+      "tree_late_always": [
+        {
+          "seconds": 0.02204308299405966,
+          "steps": 87,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 21
+        },
+        {
+          "seconds": 0.02371708299324382,
+          "steps": 87,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 21
+        },
+        {
+          "seconds": 0.022202416992513463,
+          "steps": 87,
+          "solved": true,
+          "late_seconds": 0.0,
+          "early_skip": 21
+        }
+      ]
+    }
+  ]
+}

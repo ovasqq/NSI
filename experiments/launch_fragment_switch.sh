@@ -24,7 +24,8 @@ if checkpoint_digest(Path(sys.argv[1])) != json.loads(Path(sys.argv[2]).read_tex
 print(torch.cuda.get_device_name(0), torch.ones(1, device="cuda:0").item(), flush=True)
 PY
   "$PYTHON" -u -m experiments.fragment_switch --graph wikics --device cuda:0 \
-    --query-dir "$SOURCE_RUN/queries" --checkpoint "$CHECKPOINT" --output "$OUT"
+    --domain-strategy "${DOMAIN_STRATEGY:-incremental}" \
+    --query-dir "$SOURCE_RUN/queries" --checkpoint "$CHECKPOINT" --output "$OUT" "$@"
 ) 2>&1 | tee "$OUT/run.log"
 tar -czf "$OUT.tar.gz.partial" -C "$OUT" .
 mv "$OUT.tar.gz.partial" "$OUT.tar.gz"

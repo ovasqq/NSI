@@ -33,15 +33,17 @@ def check_local_arcs(space, probe):
 
 
 class CPUChecks:
-    def __init__(self, space, fragment_budget):
+    def __init__(self, space, fragment_budget, fragment_check='enumerate'):
         self.space = space
         self.pruner = ResidualPruner(space, 'forward')
         self.fragment_budget = fragment_budget
+        self.fragment_check = fragment_check
 
     def __call__(self, probe, action):
         # A delayed proof applies to the saved ancestor. Leave open frames unchanged.
-        if action == 'FULL':
-            frame = SimpleNamespace(domains=probe.domains, matching=None)
+        if action == 'FULL' or self.fragment_check == 'propagate':
+            domains = probe.domains if action == 'FULL' else {u: probe.domains[u] for u in action}
+            frame = SimpleNamespace(domains=domains, matching=None)
             reason = run_check(self.pruner, frame, 'both', propagate=False)
             return ('unsat', reason) if reason is not None else ('open', None)
         verdict = check_fragment(self.space, probe.domains, action, self.fragment_budget)
@@ -69,10 +71,11 @@ class DeviceGraph:
 
 
 class DeviceChecks:
-    def __init__(self, space, graph, query, fragment_budget, arc_rounds=16):
+    def __init__(self, space, graph, query, fragment_budget, arc_rounds=16, fragment_check='enumerate'):
         self.space, self.graph, self.query = space, graph, query
         self.candidates = [torch.tensor(c, device=graph.device) for c in space.cand]
         self.fragment_budget, self.arc_rounds = fragment_budget, arc_rounds
+        self.fragment_check = fragment_check
 
     def domains(self, probe, vertices):
         g = self.graph
@@ -126,7 +129,7 @@ class DeviceChecks:
         domains = self.domains(probe, vertices)
         if any(len(d) == 0 for d in domains):
             return 'unsat', 'empty_domain'
-        if action == 'FULL':
+        if action == 'FULL' or self.fragment_check == 'propagate':
             return self.full(domains, vertices)
         if prod(map(len, domains)) > self.fragment_budget:
             return 'unknown', None

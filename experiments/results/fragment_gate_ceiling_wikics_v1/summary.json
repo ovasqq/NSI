@@ -1,0 +1,81 @@
+{
+  "all": {
+    "queries": 48,
+    "solved": 43,
+    "eligible": 42442,
+    "skipped": 22255,
+    "skipped_checks_seconds": 1.295895777,
+    "switch_seconds": 7.55778825301968,
+    "perfect_gate_seconds": 6.280196333987988,
+    "paired_median_delta_ms": 0.4217500172671862
+  },
+  "groups": {
+    "24_dense": {
+      "queries": 12,
+      "solved": 11,
+      "eligible": 9173,
+      "skipped": 2657,
+      "skipped_checks_seconds": 0.261968622,
+      "switch_seconds": 3.1249324180244002,
+      "perfect_gate_seconds": 2.8473794579767855,
+      "paired_median_delta_ms": 0.21098001161590219
+    },
+    "24_sparse": {
+      "queries": 12,
+      "solved": 10,
+      "eligible": 20450,
+      "skipped": 8121,
+      "skipped_checks_seconds": 0.301040455,
+      "switch_seconds": 1.4748832910117926,
+      "perfect_gate_seconds": 1.19541250099428,
+      "paired_median_delta_ms": 0.41272901580668986
+    },
+    "32_dense": {
+      "queries": 12,
+      "solved": 12,
+      "eligible": 470,
+      "skipped": 346,
+      "skipped_checks_seconds": 0.016856732,
+      "switch_seconds": 1.6335885419975966,
+      "perfect_gate_seconds": 1.5996481659967685,
+      "paired_median_delta_ms": 0.8745419982005842
+    },
+    "32_sparse": {
+      "queries": 12,
+      "solved": 10,
+      "eligible": 12349,
+      "skipped": 11131,
+      "skipped_checks_seconds": 0.7160299680000001,
+      "switch_seconds": 1.3243840019858908,
+      "perfect_gate_seconds": 0.6377562090201536,
+      "paired_median_delta_ms": 0.4110209993086755
+    }
+  },
+  "protocol": {
+    "checkpoint": "/Users/ovasqq/Downloads/wikics_paper1000_seed0.pt",
+    "query_dir": "experiments/results/deep_fragment_oracle_wikics_v1/queries",
+    "output": "experiments/results/fragment_gate_ceiling_wikics_v1",
+    "graph": "wikics",
+    "device": "cpu",
+    "sizes": [
+      24,
+      32
+    ],
+    "offset": 120,
+    "queries": 12,
+    "seed": 19,
+    "depth": 10,
+    "budget": 10000,
+    "samples": 48,
+    "threshold": 256,
+    "proposals": 12,
+    "fragment_budget": 256,
+    "branch_budget": 2000,
+    "repeats": 3,
+    "query_repeats": 3,
+    "branch_seconds": 0.05,
+    "min_gain_us": 5.0,
+    "gate_only": true,
+    "checkpoint_sha256": "8f2241b1f51419a21f88793149081eb7a7db1157c612fe7c86b32d57a37bfe20"
+  }
+}

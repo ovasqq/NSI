@@ -6,6 +6,10 @@ cd "$(dirname "$0")/.."
 py=${PYTHON:-.venv-gpu/bin/python}
 root=${RUN_ROOT:-/raid/ovasqq/neugn-runs}
 resume=()
+variant=()
+if [[ -n ${NEUGN_INPUT_VARIANT:-} ]]; then
+    variant=(--input-variant "$NEUGN_INPUT_VARIANT")
+fi
 if [[ -n ${RUN_DIR:-} ]]; then
     out=$(cd "$RUN_DIR" && pwd)
     [[ -f "$out/model.pt" ]] || { printf 'Missing checkpoint in %s\n' "$out" >&2; exit 2; }
@@ -31,7 +35,8 @@ printf 'NeuGN run %s\n' "$run"
     fi
     "$py" -u -m train.train_neugn --graph dblp_proxy15 --run "$run" --device cuda:0 \
         --epochs "$rank_epochs" --batch "${RANK_BATCH:-512}" --workers "${RANK_WORKERS:-2}" \
-        --layers 4 --min-size 5 --max-size 19 --seed 19 --save-every 1 ${resume[@]+"${resume[@]}"}
+        --layers 4 --min-size 5 --max-size 19 --seed 19 --save-every 1 \
+        ${variant[@]+"${variant[@]}"} ${resume[@]+"${resume[@]}"}
     [[ -s "$run/model.pt" ]] || { printf 'No new checkpoint. Check that RANK_EPOCHS exceeds the source epoch count.\n' >&2; exit 2; }
     if [[ "$validation_examples" != 0 ]]; then
         "$py" -u -m experiments.validate_dblp_neugn --checkpoint "$run/model.pt" \

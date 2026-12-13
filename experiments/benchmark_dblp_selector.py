@@ -147,6 +147,7 @@ def main():
     checkpoint = args.checkpoint or args.replay_run/'baseline.pt'
     state = torch.load(checkpoint, map_location='cpu', weights_only=True)
     if (state['graph_sha256'] != DIGEST or state['objective'] != 'steps'
+            or state.get('fragment_check', 'enumerate') != getattr(config, 'fragment_check', 'enumerate')
             or tuple(state['gain_step_edges']) != GAIN_STEP_EDGES):
         parser.error('Expected a DBLP steps checkpoint')
     graph = load_dblp_proxy15()

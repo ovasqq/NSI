@@ -20,7 +20,6 @@ RAW_DIR = Path(__file__).resolve().parent / "raw"
 
 HAMSTER_URL = "http://konect.cc/files/download.tsv.petster-hamster.tar.bz2"
 LASTFM_URL = "https://snap.stanford.edu/data/lastfm_asia.zip"
-
 WIKICS_URL = "https://raw.githubusercontent.com/pmernyei/wiki-cs-dataset/master/dataset/data.json"
 
 
@@ -117,9 +116,70 @@ def load_rewired() -> Graph:
     return Graph.from_edges(base.n, new_edges, base.labels)
 
 
+def load_small_hamster(n: int = 500, seed: int = 0) -> Graph:
+    """Connected induced subgraph of Hamster with ~n vertices (BFS from a random
+    vertex), same label vocabulary. For fast local experiments: small |V(G)|
+    means small candidate sets, so FMS measurement takes minutes, not hours."""
+    import networkx as nx
+
+    base = load_hamster()
+    g = base.to_networkx()
+    comps = sorted(nx.connected_components(g), key=len, reverse=True)
+    start = next(iter(comps[0]))  # BFS from the giant component only
+    nodes = list(nx.bfs_tree(g, start).nodes())[:n]
+    order = {v: i for i, v in enumerate(nodes)}
+    node_set = set(nodes)
+    edges = [(order[a], order[b]) for a, b in g.edges() if a in node_set and b in node_set]
+    labels = np.array([base.labels[v] for v in nodes])
+    return Graph.from_edges(len(nodes), edges, labels)
+
+
+def load_small_rewired() -> Graph:
+    """Rewired version of `load_small_hamster()` (same labels/degrees, giant
+    component's edges randomized). The transfer target for the small-graph pilot."""
+    import networkx as nx
+
+    base = load_small_hamster()
+    g = base.to_networkx()
+    comps = sorted(nx.connected_components(g), key=len, reverse=True)
+    giant = comps[0]
+    sub = g.subgraph(giant).copy()
+    nx.connected_double_edge_swap(sub, nswap=5 * sub.number_of_edges(), seed=0)
+    new_edges = set(sub.edges())
+    for a, b in g.edges():
+        if a not in giant or b not in giant:
+            new_edges.add((a, b))
+    return Graph.from_edges(base.n, new_edges, base.labels)
+
+
+
+def load_hamster_synthetic(seed: int = 0) -> Graph:
+    """Synthetic "new graph, same size / label vocabulary / clustering level":
+    n=2421 (so NeuGN's output head and PAD/CLS apply), Holme-Kim powerlaw +
+    triangle model (clustering ~0.16, close to rewired's 0.14), labels resampled
+    from Hamster's distribution. Edges (who is adjacent to whom) are new, but
+    the heavy tail + clustering keep random-walk queries dense, so the FMS
+    regime is comparable to Hamster/rewired."""
+    import networkx as nx
+
+    base = load_hamster()
+    rng = np.random.default_rng(seed)
+    nxg = nx.powerlaw_cluster_graph(base.n, 7, 0.5, seed=seed)
+    nxg = nx.convert_node_labels_to_integers(nxg)
+    labels = rng.choice(base.labels, size=nxg.number_of_nodes())
+    for v in nxg.nodes:
+        nxg.nodes[v]["label"] = int(labels[v])
+    return Graph.from_networkx(nxg)
+
 LOADERS = {"hamster": load_hamster, "lastfm": load_lastfm, "rewired": load_rewired,
-           "wikics": load_wikics}
+           "wikics": load_wikics,
+           "small_hamster": load_small_hamster, "small_rewired": load_small_rewired,
+           "hamster_synthetic": load_hamster_synthetic}
 
 
 def load(name: str) -> Graph:
+    if name == "nell_planetoid":
+        from data.nell import load_nell_planetoid
+
+        return load_nell_planetoid()
     return LOADERS[name]()

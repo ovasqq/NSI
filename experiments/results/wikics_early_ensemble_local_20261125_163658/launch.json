@@ -1,0 +1,79 @@
+{
+  "argv": [
+    "/Users/ovasqq/subgraph_isomorphism/.venv/bin/python",
+    "-u",
+    "-m",
+    "experiments.late_check_pilot",
+    "--graph",
+    "wikics",
+    "--device",
+    "cpu",
+    "--checkpoint",
+    "/Users/ovasqq/Downloads/wikics_paper1000_seed0.pt",
+    "--query-dir",
+    "/Users/ovasqq/subgraph_isomorphism/experiments/results/wikics_early_ensemble_local_20261125_163658/queries",
+    "--out",
+    "/Users/ovasqq/subgraph_isomorphism/experiments/results/wikics_early_ensemble_local_20261125_163658/results",
+    "--sizes",
+    "10",
+    "16",
+    "24",
+    "32",
+    "--train-queries",
+    "100",
+    "--test-offset",
+    "160",
+    "--queries",
+    "40",
+    "--logits",
+    "-1",
+    "0",
+    "1",
+    "--repeats",
+    "3",
+    "--early-ensemble",
+    "--progress"
+  ],
+  "queries": {
+    "size10_dense.json": {
+      "count": 200,
+      "sha256": "891d223348de70eca180946b0ad7fab65aeb3577874f9af12d4a0a00bbfa3f8d",
+      "matches_previous": true
+    },
+    "size10_sparse.json": {
+      "count": 200,
+      "sha256": "bf0ce9c01d8648a1f4e85f6461b91727fa7a1bf020fe3c8bb431a39d6c09da94",
+      "matches_previous": true
+    },
+    "size16_dense.json": {
+      "count": 200,
+      "sha256": "b07a364e8cbf09434647129601835afcd6b43aa5bc6f15865160059cc0cf3567",
+      "matches_previous": true
+    },
+    "size16_sparse.json": {
+      "count": 200,
+      "sha256": "6e5b74e7f9a4d7d8f4f3ad4c8eaecdf15d0d7c54d8e87bc8f9e76a5012b8627a",
+      "matches_previous": true
+    },
+    "size24_dense.json": {
+      "count": 200,
+      "sha256": "6c592ccd0bc9b50331232ea8810208b61031afb3b452e17cedc48393fe7893b3",
+      "matches_previous": true
+    },
+    "size24_sparse.json": {
+      "count": 200,
+      "sha256": "bbe24ba6d6b787ad38856dbf65f14de03c90cddfd4a31d02f17a3915c8a19490",
+      "matches_previous": true
+    },
+    "size32_dense.json": {
+      "count": 200,
+      "sha256": "fb82a1b9181003fdfeb76aba4608328d0a847999eea979324ae4f150805fe640",
+      "matches_previous": true
+    },
+    "size32_sparse.json": {
+      "count": 200,
+      "sha256": "a75606e34d818dbaf9f086410d39a113a0f2bc34ddb15692607e327032ba3229",
+      "matches_previous": true
+    }
+  }
+}

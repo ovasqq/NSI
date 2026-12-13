@@ -1,0 +1,223 @@
+{
+  "audit": "experiments/results/nell_check_selector_audit_cpu",
+  "graph": "nell_planetoid",
+  "validation": [
+    18,
+    19,
+    20,
+    21,
+    22,
+    23
+  ],
+  "test": [
+    80,
+    81,
+    82,
+    83,
+    84,
+    85,
+    86,
+    87,
+    88,
+    89,
+    90,
+    91,
+    92,
+    93,
+    94,
+    95,
+    96,
+    97,
+    98,
+    99,
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    108,
+    109
+  ],
+  "train_states": 1128,
+  "train_queries": 36,
+  "features": [
+    "depth",
+    "domains_min",
+    "domains_median",
+    "domains_max",
+    "domains_sum"
+  ],
+  "trees": {
+    "tree_0us": {
+      "feature": 3,
+      "threshold": 1216.0,
+      "left": {
+        "feature": 2,
+        "threshold": 47.0,
+        "left": {
+          "action": "arc"
+        },
+        "right": {
+          "action": "skip"
+        }
+      },
+      "right": {
+        "feature": 2,
+        "threshold": 207.0,
+        "left": {
+          "action": "skip"
+        },
+        "right": {
+          "action": "matching"
+        }
+      }
+    },
+    "tree_50us": {
+      "feature": 4,
+      "threshold": 1763.5,
+      "left": {
+        "feature": 2,
+        "threshold": 18.0,
+        "left": {
+          "action": "cascade"
+        },
+        "right": {
+          "action": "skip"
+        }
+      },
+      "right": {
+        "feature": 1,
+        "threshold": 27.0,
+        "left": {
+          "action": "matching"
+        },
+        "right": {
+          "action": "skip"
+        }
+      }
+    },
+    "tree_200us": {
+      "action": "skip"
+    }
+  },
+  "baseline": "matching",
+  "selected": "tree_50us",
+  "validation_summary": {
+    "arc": {
+      "solved": 10,
+      "runs": 12,
+      "seconds": 2.651926624992484,
+      "selector_seconds": 0.00011336098759784363,
+      "check_seconds": 2.0021732219975092,
+      "outcomes": {
+        "sat": 10,
+        "timeout": 2
+      }
+    },
+    "cascade": {
+      "solved": 10,
+      "runs": 12,
+      "seconds": 2.940965416994004,
+      "selector_seconds": 0.0001329149708908517,
+      "check_seconds": 2.306273748024978,
+      "outcomes": {
+        "sat": 10,
+        "timeout": 2
+      }
+    },
+    "matching": {
+      "solved": 11,
+      "runs": 12,
+      "seconds": 1.1856740019829886,
+      "selector_seconds": 0.0001857890165410936,
+      "check_seconds": 0.1963811629866541,
+      "outcomes": {
+        "sat": 11,
+        "timeout": 1
+      }
+    },
+    "skip": {
+      "solved": 11,
+      "runs": 12,
+      "seconds": 1.2340354989864863,
+      "selector_seconds": 0.0,
+      "check_seconds": 0.0,
+      "outcomes": {
+        "sat": 11,
+        "timeout": 1
+      }
+    },
+    "tree_0us": {
+      "solved": 11,
+      "runs": 12,
+      "seconds": 1.267466039993451,
+      "selector_seconds": 0.0031758010300109163,
+      "check_seconds": 0.39647974499166594,
+      "outcomes": {
+        "sat": 11,
+        "timeout": 1
+      }
+    },
+    "tree_200us": {
+      "solved": 11,
+      "runs": 12,
+      "seconds": 1.3107211659844324,
+      "selector_seconds": 0.0031481370024266653,
+      "check_seconds": 0.0,
+      "outcomes": {
+        "sat": 11,
+        "timeout": 1
+      }
+    },
+    "tree_50us": {
+      "solved": 11,
+      "runs": 12,
+      "seconds": 1.1386856259923661,
+      "selector_seconds": 0.0026474650148884393,
+      "check_seconds": 0.1473056630056817,
+      "outcomes": {
+        "sat": 11,
+        "timeout": 1
+      }
+    }
+  },
+  "test_summary": {
+    "matching": {
+      "solved": 110,
+      "runs": 120,
+      "seconds": 15.110824385967135,
+      "selector_seconds": 0.0021655132368323393,
+      "check_seconds": 2.4926894248819735,
+      "outcomes": {
+        "sat": 110,
+        "timeout": 10
+      }
+    },
+    "skip": {
+      "solved": 110,
+      "runs": 120,
+      "seconds": 15.16808438595399,
+      "selector_seconds": 0.0,
+      "check_seconds": 0.0,
+      "outcomes": {
+        "sat": 110,
+        "timeout": 9,
+        "step_limit": 1
+      }
+    },
+    "tree_50us": {
+      "solved": 109,
+      "runs": 120,
+      "seconds": 17.75750526099,
+      "selector_seconds": 0.047607958054868504,
+      "check_seconds": 2.0661756498193427,
+      "outcomes": {
+        "sat": 109,
+        "timeout": 11
+      }
+    }
+  }
+}
