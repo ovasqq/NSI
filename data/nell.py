@@ -4,6 +4,7 @@ import hashlib
 import io
 import pickle
 import tarfile
+from pathlib import Path
 
 import numpy as np
 
@@ -12,6 +13,8 @@ from search.graph import Graph
 
 URL = "https://www.cs.cmu.edu/~zhiliny/data/nell_data.tar.gz"
 SHA256 = "651438dc3efc8634ad6548cf7941bb9971d15d872a30b50076b677a4e7476528"
+PREFIX = "ind.nell.0.001"
+GRAPH_FILES = tuple(f"{PREFIX}.{name}" for name in ("graph", "ally", "ty", "test.index"))
 
 
 class _PlanetoidUnpickler(pickle.Unpickler):
@@ -33,17 +36,26 @@ def load_nell_planetoid():
     if hashlib.sha256(path.read_bytes()).hexdigest() != SHA256:
         raise ValueError("unexpected NELL archive digest")
     with tarfile.open(path, "r:gz") as archive:
-        def member(name):
-            stream = archive.extractfile(f"nell_data/ind.nell.0.001.{name}")
+        def member(filename):
+            stream = archive.extractfile(f"nell_data/{filename}")
             with stream:
                 return stream.read()
 
-        def decode(name):
-            return _PlanetoidUnpickler(io.BytesIO(member(name)), encoding="latin1").load()
+        return _decode_graph(member)
 
-        neighbors = decode("graph")
-        known, test = decode("ally"), decode("ty")
-        test_indices = np.fromstring(member("test.index").decode(), sep=" ", dtype=np.int64)
+
+def load_nell_planetoid_files(directory: Path):
+    """Load explicitly supplied Planetoid members using the same graph decoder."""
+    return _decode_graph(lambda filename: (directory / filename).read_bytes())
+
+
+def _decode_graph(member):
+    def decode(name):
+        return _PlanetoidUnpickler(io.BytesIO(member(f"{PREFIX}.{name}")), encoding="latin1").load()
+
+    neighbors = decode("graph")
+    known, test = decode("ally"), decode("ty")
+    test_indices = np.fromstring(member(f"{PREFIX}.test.index").decode(), sep=" ", dtype=np.int64)
 
     # As in PyG, the raw ty rows follow the order in test.index.
     # Preserve missing labels as a separate class instead of merging them into class zero.
