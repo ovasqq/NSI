@@ -79,11 +79,14 @@ def collect(args, path, index, device_graph, output, seed, *, delays=DELAYS, tea
                                else propose(space, probe))
                     timings = defaultdict(list)
                     verdicts = {}
+                    full_reason = None
                     actions = ['FULL', *(vertices for vertices, _ in choices)]
                     for _ in range(args.check_repeats):
                         for action in rng.sample(actions, len(actions)):
                             measure = measure_check if action == 'FULL' else measure_fragment
-                            verdict, _, seconds = measure(checker, probe, action)
+                            verdict, reason, seconds = measure(checker, probe, action)
+                            if action == 'FULL':
+                                full_reason = reason
                             if verdicts.setdefault(action, verdict) != verdict:
                                 raise RuntimeError('Proof verdict changed across repetitions')
                             if verdict == 'unsat' and (
@@ -102,7 +105,7 @@ def collect(args, path, index, device_graph, output, seed, *, delays=DELAYS, tea
                                                gain=gain, verdict=verdicts[vertices], seconds=seconds))
                     row = dict(query=case.key, size=case.query.n, density=entry.density, delay=delay,
                                depth=probe.depth, full_seconds=full_seconds,
-                               full_verdict=verdicts['FULL'], candidates=candidates)
+                               full_verdict=verdicts['FULL'], full_reason=full_reason, candidates=candidates)
                     if teacher is not None:
                         row['proof_fragments'] = teacher(space, checker, probe, verdicts['FULL'])
                     rows.append(row)

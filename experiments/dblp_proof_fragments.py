@@ -1,6 +1,7 @@
 """Compare learned fragment selection with and without supervision from exact conflicts."""
 
 import argparse
+from collections import Counter
 import json
 from math import isfinite, log1p
 from pathlib import Path
@@ -163,6 +164,22 @@ def audit(rows, policies):
     return summary
 
 
+def label_counts(rows, ages):
+    stats = {age: Counter(states=0, states_with_candidates=0, full_unsat=0, full_open=0,
+                          full_unknown=0, verified_core_states=0, supervised_candidates=0) for age in ages}
+    for row in rows:
+        candidates = len(row['candidates'])
+        explained = bool(row.get('proof_fragments'))
+        stats[row['delay']].update(
+            states=1, states_with_candidates=bool(candidates), verified_core_states=explained,
+            supervised_candidates=candidates if explained else 0,
+        )
+        stats[row['delay']][f"full_{row['full_verdict']}"] += 1
+        if row.get('full_reason'):
+            stats[row['delay']][f"reason_{row['full_reason']}"] += 1
+    return {age: dict(counts) for age, counts in stats.items()}
+
+
 def capped_pairs(directory, modes, deadline):
     with (directory / 'trials.jsonl').open() as stream:
         rows = [json.loads(line) for line in stream]
@@ -173,7 +190,7 @@ def capped_pairs(directory, modes, deadline):
 
     output = {}
     for name in modes:
-        for control in ('full', 'manual', 'mlp'):
+        for control in ('full', 'manual', *(['mlp'] if 'mlp' in modes else [])):
             if name == control:
                 continue
             pairs = [(r, keys[control, r['query'], r['repeat']]) for r in rows if r['mode'] == name]
@@ -200,9 +217,17 @@ def main():
     ):
         parser.add_argument(f'--{name}', type=int, default=default)
     parser.add_argument('--seconds', type=float, default=2.)
+    parser.add_argument('--train-delays', type=int, nargs='+', metavar='AGE',
+                        help='Additional training-only branch ages. The timed age is always included.')
     args = parser.parse_args()
     if not isfinite(args.seconds) or any(v <= 0 for v in vars(args).values() if isinstance(v, (int, float))):
         parser.error('Counts and budgets must be positive and finite')
+    if args.train_delays is not None and min(args.train_delays) < 1:
+        parser.error('--train-delays must be positive')
+    auxiliary_delays = args.train_delays
+    if auxiliary_delays is None:
+        auxiliary_delays = (4, 16, 64) if args.graph == 'wikics' else ()
+    train_delays = tuple(sorted({args.delay, *auxiliary_delays}))
     torch.set_num_threads(1)
     args.fragment_check = 'propagate'
     if args.graph == 'wikics':
@@ -229,30 +254,44 @@ def main():
         hashes[split] = bank(graph, args.out, split, sizes, getattr(args, f'{split}_queries'),
                              args.seed, max_len, seen, graph_name=args.graph)
     dump(args.out / 'manifest.json', dict(parameters=vars(args), graph_sha256=graph_digest, bank_sha256=hashes,
-                                          ranker=rank_name, checkpoint_sha256=checksum(args.neugn) if ranker else None))
+                                          ranker=rank_name, train_delays=train_delays, checkpoint_sha256=checksum(args.neugn) if ranker else None))
 
-    def label(split, offset, teacher=None):
+    def label(split, offset, teacher=None, *, delays=(args.delay,)):
         return collect(args, args.out / f'{split}.json', index, device_graph,
                        args.out / f'{split}_labels.jsonl', args.seed + offset,
-                       delays=(args.delay,), teacher=teacher, propose=proposal_features, ranker=ranker)
+                       delays=delays, teacher=teacher, propose=proposal_features, ranker=ranker)
 
-    train = label('train', 1, proof_teacher(args.teacher_budget, args.seed))
+    train = label('train', 1, proof_teacher(args.teacher_budget, args.seed), delays=train_delays)
+    train_counts = label_counts(train, train_delays)
+    print(f'Training label counts: {json.dumps(train_counts)}', flush=True)
     validation = label('validation', 2)
-    if not any(row['candidates'] for row in validation):
-        raise RuntimeError('No validation candidates. Increase --validation-queries or --label-steps.')
-    if not any(row['proof_fragments'] for row in train):
-        raise RuntimeError('No verified training cores. Increase --train-queries or --teacher-budget.')
-    legacy, baseline, _ = fit_fragment(train, validation)
+    validation_counts = label_counts(validation, (args.delay,))
+    supervised = sum(counts['supervised_candidates'] for counts in train_counts.values())
+    fitted = any(row['candidates'] for row in train) and any(row['candidates'] for row in validation)
+    skipped = {}
+    if not fitted:
+        skipped.update(dict.fromkeys(('legacy', 'mlp', 'proof_mlp'), 'no train or validation candidates'))
+    elif not supervised:
+        skipped['proof_mlp'] = 'no verified cores with training candidates'
+    dump(args.out / 'label_counts.json', dict(train=train_counts, validation=validation_counts, skipped=skipped))
+    if skipped:
+        print(f'Skipped policies: {json.dumps(skipped)}. Continuing with available controls.', flush=True)
 
-    def legacy_predict(rows):
-        return [score(legacy, row) for row in rows]
+    policies = {}
+    if fitted:
+        legacy, baseline, _ = fit_fragment(train, validation)
 
-    models = {name: fit_mlp(train, aux, args.seed) for name, aux in (('mlp', False), ('proof_mlp', True))}
-    predictions = {name: predict_mlp(model) for name, model in models.items()}
-    gates = {name: calibrate(predict, validation) for name, predict in predictions.items()}
-    dump(args.out / 'models.json', dict(legacy=legacy, legacy_calibration=baseline, models=models, gates=gates))
-    policies = {name: (predict, gates[name]['threshold']) for name, predict in predictions.items()}
-    policies['legacy'] = (legacy_predict, baseline['threshold'])
+        def legacy_predict(rows):
+            return [score(legacy, row) for row in rows]
+
+        models = {'mlp': fit_mlp(train, False, args.seed)}
+        if supervised:
+            models['proof_mlp'] = fit_mlp(train, True, args.seed)
+        predictions = {name: predict_mlp(model) for name, model in models.items()}
+        gates = {name: calibrate(predict, validation) for name, predict in predictions.items()}
+        dump(args.out / 'models.json', dict(legacy=legacy, legacy_calibration=baseline, models=models, gates=gates))
+        policies = {name: (predict, gates[name]['threshold']) for name, predict in predictions.items()}
+        policies['legacy'] = (legacy_predict, baseline['threshold'])
 
     def choose(name, space, probe):
         if name in policies and policies[name][1] == 1e30:
@@ -268,14 +307,16 @@ def main():
         best = int(np.argmax(scores))
         return options[best][0] if scores[best] > threshold else 'FULL'
 
-    variants = ('manual', 'legacy', 'mlp', 'proof_mlp')
+    variants = ('manual', *policies)
     modes = [(rank_name, rank_name, 'skip', args.delay, False), ('full', rank_name, 'full', args.delay, False)]
     modes += [(name, rank_name, 'fragment', args.delay, False) for name in variants]
     directory = args.out / 'timed'
     run_timed(args.out / 'test.json', index, device_graph, ranker, None, modes, args, directory,
               choose_fragment=choose)
-    comparisons(directory, [(name, 'full') for name in variants] +
-                [('proof_mlp', 'manual'), ('proof_mlp', 'mlp')])
+    contrasts = [(name, 'full') for name in variants]
+    if 'proof_mlp' in policies:
+        contrasts.extend((('proof_mlp', 'manual'), ('proof_mlp', 'mlp')))
+    comparisons(directory, contrasts)
     capped_pairs(directory, variants, args.seconds)
     test = label('test', 3, proof_teacher(args.teacher_budget, args.seed + 3))
     dump(args.out / 'fragment_audit.json', audit(test, policies))
