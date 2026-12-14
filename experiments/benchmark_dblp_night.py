@@ -236,7 +236,7 @@ def load_bank(path):
 def load_ranker(path, graph, device):
     ranker = load_model(path, 'cpu').to(device).eval()
     if (ranker.cfg.num_g, ranker.cfg.num_labels) != (graph.n, graph.num_labels):
-        raise ValueError('NeuGN checkpoint vocabulary does not match DBLP')
+        raise ValueError('NeuGN checkpoint vocabulary does not match target graph')
     return ranker
 
 

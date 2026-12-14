@@ -37,7 +37,7 @@ def dump(path, value):
     path.write_text(json.dumps(value, default=str, indent=2) + '\n')
 
 
-def bank(graph, out, name, sizes, count, seed, max_len, seen):
+def bank(graph, out, name, sizes, count, seed, max_len, seen, *, graph_name='dblp_proxy15'):
     entries, keys = [], []
     for size in sizes:
         for density in ('dense', 'sparse'):
@@ -63,7 +63,7 @@ def bank(graph, out, name, sizes, count, seed, max_len, seen):
             if added != count:
                 raise ValueError(f'{name}: sampled {added}/{count} queries for {size} {density}')
     path = out/f'{name}.json'
-    save_query_set(path, entries, dict(keys=keys, seed=seed, max_len=max_len, graph='dblp_proxy15'))
+    save_query_set(path, entries, dict(keys=keys, seed=seed, max_len=max_len, graph=graph_name))
     print(f'{name}: {len(entries)} queries', flush=True)
     return sha256(path.read_bytes()).hexdigest()
 

@@ -15,7 +15,7 @@ import torch
 from data.dblp import DIGEST, load_dblp_proxy15
 from experiments.audit_dblp_full_depths import matches_prefix, sample_probes
 from experiments.benchmark_dblp_night import (
-    GATE_AGES, fit, load_bank, load_ranker, measure_fragment, run_timed, score,
+    GATE_AGES, fit, load_bank, load_ranker, measure_fragment, rank_hook, run_timed, score,
 )
 from experiments.run_dblp_night import bank, dump
 from experiments.train_branch_selector import json_line, measure_check, prepare, query_keys
@@ -60,7 +60,7 @@ def fragment_options(query, domains):
     return options
 
 
-def collect(args, path, index, device_graph, output, seed):
+def collect(args, path, index, device_graph, output, seed, *, delays=DELAYS, teacher=None, propose=None, ranker=None):
     rng = Random(seed)
     cases, entries = load_bank(path)
     rows = []
@@ -69,12 +69,14 @@ def collect(args, path, index, device_graph, output, seed):
             space, _, checker, _, _ = prepare(case, index, args, torch.device(args.device),
                                                device_graph, index.graph.num_labels)
             config = SimpleNamespace(steps=args.label_steps, depths=(0, case.query.n-2),
-                                     delays=DELAYS, samples_per_depth=1)
-            baseline, _, pools = sample_probes(space, config, rng)
-            for delay in DELAYS:
+                                     delays=delays, samples_per_depth=1)
+            reorder = rank_hook(ranker, case, args) if ranker is not None else None
+            baseline, _, pools = sample_probes(space, config, rng, reorder=reorder)
+            for delay in delays:
                 pool = [probe for (age, _), bucket in pools.items() if age == delay for probe in bucket]
                 for probe in rng.sample(pool, min(args.samples, len(pool))):
-                    choices = fragment_options(case.query, probe.domains)
+                    choices = (fragment_options(case.query, probe.domains) if propose is None
+                               else propose(space, probe))
                     timings = defaultdict(list)
                     verdicts = {}
                     actions = ['FULL', *(vertices for vertices, _ in choices)]
@@ -101,6 +103,8 @@ def collect(args, path, index, device_graph, output, seed):
                     row = dict(query=case.key, size=case.query.n, density=entry.density, delay=delay,
                                depth=probe.depth, full_seconds=full_seconds,
                                full_verdict=verdicts['FULL'], candidates=candidates)
+                    if teacher is not None:
+                        row['proof_fragments'] = teacher(space, checker, probe, verdicts['FULL'])
                     rows.append(row)
                     json_line(stream, row)
             if i % 10 == 0 or i == len(cases):
