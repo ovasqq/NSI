@@ -35,13 +35,14 @@ class Probe:
 
 def search(space, *, seconds, step_limit, delay=128, depths=(10, 24), policy=None, continuation=None,
            max_probes=32, keep_continuations=True, probe_delays=None, probe_filter=None,
-           reorder=None, prefix=None, fixed_order=False):
+           reorder=None, prefix=None, fixed_order=False, rank_fixed_candidates=False):
     """A true policy verdict must prove UNSAT for the selected ancestor frame.
 
     A continuation begins at the current cursor, without repeating earlier work in its root frame.
     Domains and candidate orders are immutable while a frame is active.
     A probe_filter can sample eligible frames before taking their snapshots.
-    With fixed_order, frames follow space.order and start with candidates in ID order.
+    With fixed_order, frames follow space.order. Candidate IDs set the default
+    order; rank_fixed_candidates uses the dynamic support heuristic for those frames.
     """
     started = perf_counter()
     deadline = started + seconds
@@ -59,7 +60,10 @@ def search(space, *, seconds, step_limit, delay=128, depths=(10, 24), policy=Non
         depth = space.q.n - len(domains)
         if fixed_order:
             vertex = space.order[depth]
-            candidates = sorted(domains[vertex])
+            if rank_fixed_candidates:
+                _, candidates = ordered_candidates(space, domains, vertex=vertex)
+            else:
+                candidates = sorted(domains[vertex])
         else:
             vertex, candidates = ordered_candidates(space, domains)
         if reorder is not None and len(candidates) > 1:

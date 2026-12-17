@@ -6,9 +6,10 @@ from time import perf_counter
 from search.pruning import ResidualPruner
 
 
-def ordered_candidates(space, domains):
-    vertex = min(domains, key=lambda u: (
-        len(domains[u]), -len(space.q.adj_set[u] & domains.keys()), u))
+def ordered_candidates(space, domains, *, vertex=None):
+    if vertex is None:
+        vertex = min(domains, key=lambda u: (
+            len(domains[u]), -len(space.q.adj_set[u] & domains.keys()), u))
     neighbors = space.q.adj_set[vertex] & (domains.keys() - {vertex})
     candidates = list(domains[vertex])
     if len(candidates) > 1 and neighbors:
