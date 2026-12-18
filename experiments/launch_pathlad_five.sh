@@ -24,6 +24,7 @@ repo=$(pwd -P)
 python=${PYTHON:-"$repo/.venv-gpu/bin/python"}
 runs=${RUNS:-/raid/ovasqq/neugn-runs}
 gpu=${GPU:-0}
+device=${DEVICE:-cuda:0}
 out=${OUT:-"$runs/pathlad-five-$(date +%Y%m%d-%H%M%S)"}
 cache=${CLASSIC_CACHE:-"$runs/pathlad-classic-inputs"}
 revision=11288e8aaf7b6be611a1b715384e95cf86d977a0
@@ -38,19 +39,29 @@ if ! flock -n 8; then
 fi
 printf 'Preparing %s benchmark | OUT=%s\n' "$profile" "$out" | tee -a "$out/run.log"
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
-uuid=$(nvidia-smi -i "$gpu" --query-gpu=uuid --format=csv,noheader)
-if [[ "$uuid" != GPU-* ]]; then
-    printf 'Cannot resolve physical GPU %s\n' "$gpu" >&2
-    exit 1
+uuid=cpu
+if [[ "$device" == cuda:0 ]]; then
+    if [[ ${CUDA_PRESELECTED:-0} == 1 ]]; then
+        uuid=$CUDA_VISIBLE_DEVICES
+    else
+        uuid=$(nvidia-smi -i "$gpu" --query-gpu=uuid --format=csv,noheader)
+        if [[ "$uuid" != GPU-* ]]; then
+            printf 'Cannot resolve physical GPU %s\n' "$gpu" >&2
+            exit 1
+        fi
+        export CUDA_VISIBLE_DEVICES="$uuid"
+    fi
+    "$python" -c 'import torch; print(torch.cuda.get_device_name(0), (torch.ones(1, device="cuda:0")+1).item())'
+elif [[ "$device" != cpu ]]; then
+    printf 'DEVICE must be cpu or cuda:0\n' >&2
+    exit 2
 fi
-export CUDA_VISIBLE_DEVICES="$uuid"
-"$python" -c 'import torch; print(torch.cuda.get_device_name(0), (torch.ones(1, device="cuda:0")+1).item())'
 ulimit -s 102400
 
 # Keep source and data pinned while allowing reuse across resumed runs.
 exec 9>"$cache/.cache.lock"
 flock 9
-if [[ ! -d "$cache/source/.git" ]]; then
+if [[ ! -e "$cache/source/.git" ]]; then
     clone_tmp=$(mktemp -d "$cache/source.XXXXXX")
     trap 'rm -rf -- "$clone_tmp"' EXIT
     git clone https://github.com/yiyuanwang1988/PathLAD-Plus.git "$clone_tmp"
@@ -89,7 +100,9 @@ g++ -std=c++17 -O3 -Wall -Wextra -pedantic cpp/adaptive_dfs.cpp -o "$out/bin/ada
 gcc -std=c99 -O3 -include time.h -I "$src/PathLAD+" "$out/bin/pathlad.c" -o "$out/bin/pathlad"
 printf 'OUT=%s\nGPU=%s\n' "$out" "$uuid"
 git rev-parse HEAD > "$out/git-commit.txt"
-nvidia-smi -i "$gpu" -q > "$out/gpu-at-start.txt"
+if [[ "$device" == cuda:0 ]]; then
+    nvidia-smi -i "$uuid" -q > "$out/gpu-at-start.txt"
+fi
 budget_args=()
 if [[ "$profile" == quick ]]; then
     seconds_left=$((PATHLAD_FIVE_DEADLINE - $(date +%s) - 20))
@@ -103,18 +116,18 @@ status=0
 if [[ "$profile" == full || ${#budget_args[@]} -gt 0 ]]; then
     "$python" -m experiments.benchmark_pathlad_five \
         --data "$data" --instances "$src/Benchmark/15396.sh" \
-        --binary "$out/bin/adaptive_dfs" --pathlad "$out/bin/pathlad" --out "$out" \
+        --binary "$out/bin/adaptive_dfs" --pathlad "$out/bin/pathlad" --out "$out" --device "$device" \
         --screen-seconds "${SCREEN_SECONDS:-$screen_seconds}" \
         --long-seconds "${LONG_SECONDS:-$long_seconds}" \
         --train-seconds "${TRAIN_SECONDS:-$train_seconds}" \
         --screen-per-family "${SCREEN_PER_FAMILY:-$screen_per_family}" \
         --long-per-family "${LONG_PER_FAMILY:-$long_per_family}" \
         --screen-repeats "${SCREEN_REPEATS:-1}" --long-repeats "${LONG_REPEATS:-1}" \
-        "${budget_args[@]}" 2>&1 | tee -a "$out/run.log" || status=$?
+        "${budget_args[@]}" "$@" 2>&1 | tee -a "$out/run.log" || status=$?
 fi
 
 reports=()
-for name in manifest.json bank.json model.txt calibration.json training.jsonl summary.json records.jsonl \
+for name in manifest.json bank.json model.txt calibration.json training.jsonl summary.json paired.json records.jsonl \
             runs.sqlite progress.json git-commit.txt gpu-at-start.txt run.log; do
     if [[ -f "$out/$name" ]]; then
         reports+=("$name")

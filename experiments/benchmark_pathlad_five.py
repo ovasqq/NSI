@@ -18,6 +18,7 @@ import numpy as np
 import torch
 
 from experiments.benchmark_cpp_proof_gate import fit_model
+from experiments.check_policy_report import paired_report
 from experiments.benchmark_pathlad_classic import classic_pairs, load_graph, pathlad
 from search.batched_arcs import propagate, sparse_adjacency
 from search.graph import Graph
@@ -78,19 +79,20 @@ class ArcWorker:
         return int(rejected.item())
 
 
-def native(args, pair, timeout, delay, policy, *, worker=None, model=None, samples=None):
+def native(args, pair, timeout, delay, policy, *, worker=None, model=None, samples=None, threshold=0.):
     command = [str(args.binary), '--query', str(args.data / pair['pattern']),
                '--target', str(args.data / pair['target']), '--seconds', str(timeout),
                '--delay', str(delay), '--policy', policy, '--arc-rounds', str(args.arc_rounds),
                '--check', 'arcs-worker' if worker else 'arcs-cpu']
     if model:
-        command.extend(['--model', str(model)])
+        command.extend(['--model', str(model), '--threshold-ms', str(threshold)])
+    grace = .25 if getattr(args, 'policy_matrix', False) else 0.
     if samples:
         command.extend(['--samples', str(samples)])
     started = perf_counter()
     if worker is None:
         try:
-            process = subprocess.run(command, capture_output=True, check=True, timeout=timeout)
+            process = subprocess.run(command, capture_output=True, check=True, timeout=timeout + grace)
         except subprocess.TimeoutExpired:
             return {'outcome': 'timeout', 'seconds': timeout, 'censored_counters': True}
         except subprocess.CalledProcessError as exc:
@@ -98,6 +100,7 @@ def native(args, pair, timeout, delay, policy, *, worker=None, model=None, sampl
         result = json.loads(process.stdout)
     else:
         deadline = started + timeout
+        hard_deadline = deadline + grace
         buffer = bytearray()
         with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as process:
             try:
@@ -105,7 +108,7 @@ def native(args, pair, timeout, delay, policy, *, worker=None, model=None, sampl
                     selector.register(process.stdout, selectors.EVENT_READ)
                     result = None
                     while result is None:
-                        remaining = deadline - perf_counter()
+                        remaining = hard_deadline - perf_counter()
                         if remaining <= 0 or not selector.select(remaining):
                             break
                         data = os.read(process.stdout.fileno(), 65536)
@@ -115,11 +118,15 @@ def native(args, pair, timeout, delay, policy, *, worker=None, model=None, sampl
                         while b'\n' in buffer:
                             line, _, buffer = buffer.partition(b'\n')
                             if line.startswith(b'arc '):
-                                cut = worker.check(pair, json.loads(line[4:]))
-                                if perf_counter() >= deadline:
+                                cut = worker.check(pair, json.loads(line[4:])) if perf_counter() < deadline else 0
+                                if grace == 0 and perf_counter() >= deadline:
                                     break
-                                process.stdin.write(f'{cut}\n'.encode())
-                                process.stdin.flush()
+                                if process.poll() is None:
+                                    try:
+                                        process.stdin.write(f'{cut}\n'.encode())
+                                        process.stdin.flush()
+                                    except BrokenPipeError:
+                                        pass
                             else:
                                 result = json.loads(line)
                     if result is None:
@@ -136,6 +143,8 @@ def native(args, pair, timeout, delay, policy, *, worker=None, model=None, sampl
     result['seconds'] = elapsed
     if elapsed > timeout:
         result['outcome'] = 'timeout'
+    if result['outcome'] == 'timeout' and 'steps' not in result:
+        result['censored_counters'] = True
     return result
 
 
@@ -187,10 +196,17 @@ def split_bank(pairs, args):
     for family, rows in sorted(groups.items()):
         held_out = [r for r in rows if fingerprint(r['pattern']) not in development]
         test.extend(held_out)
-        if family in LONG_FAMILIES and args.long_per_family:
-            long.extend(rng.sample(held_out, min(args.long_per_family, len(held_out))))
-        screen.extend(rng.sample(held_out, min(args.screen_per_family, len(held_out)))
-                      if args.screen_per_family else rows)
+        long_rows = []
+        if (family in LONG_FAMILIES or args.policy_matrix) and args.long_per_family:
+            long_rows = rng.sample(held_out, min(args.long_per_family, len(held_out)))
+            long.extend(long_rows)
+        if args.policy_matrix and args.screen_per_family:
+            reserved = {r['id'] for r in long_rows}
+            available = [r for r in held_out if r['id'] not in reserved]
+            screen.extend(rng.sample(available, min(args.screen_per_family, len(available))))
+        else:
+            screen.extend(rng.sample(held_out, min(args.screen_per_family, len(held_out)))
+                          if args.screen_per_family else rows)
     return dict(train=train, validation=validation, held_out_ids=[r['id'] for r in test],
                 screen=screen, long=long)
 
@@ -240,12 +256,12 @@ def cap(row, timeout):
     return min(row['seconds'], timeout) if row['outcome'] in SOLVED else timeout
 
 
-def calibrate(args, bank, out, progress):
+def calibrate(args, bank, out, progress, worker):
     model = out / 'model.txt'
     tuning = out / 'calibration.json'
     if model.is_file() and tuning.is_file():
         progress.update('calibration_cached', 1, 1)
-        return json.loads(tuning.read_text())['delay'], model
+        return json.loads(tuning.read_text()), model
     costs = {}
     done, total = 0, len(DELAYS) * len(bank['validation'])
     progress.update('validation', done, total)
@@ -278,18 +294,48 @@ def calibrate(args, bank, out, progress):
     samples.unlink(missing_ok=True)
     (out / 'training.jsonl').write_text(''.join(json.dumps(row)+'\n' for row in training))
     progress.update('fit', 0, 1)
-    fit_model(training, model, version='nsi-arc-gate-v1')
-    atomic_json(tuning, dict(delay=delay, validation_capped_seconds=costs,
-                             events=len(training), proofs=sum(row['proof'] for row in training)))
+    proofs = sum(row['proof'] for row in training)
+    trainable = 0 < proofs < len(training)
+    settings = dict(delay=delay, validation_capped_seconds=costs, events=len(training), proofs=proofs,
+                    thresholds={})
+    if not args.policy_matrix or trainable:
+        fit_model(training, model, version='nsi-arc-gate-v1')
+    else:
+        # Preserve the arm and record why it could not learn a policy.
+        # adaptive_dfs uses an intercept followed by six coefficients.
+        model.write_text('nsi-arc-gate-v1\n0 0 0 0 0 0 0\n')
+        settings['fallback'] = 'insufficient_training_class_contrast'
+    if args.policy_matrix and trainable:
+        for backend, bridge in (('cpu', None), ('gpu', worker)):
+            grid = []
+            for threshold in (-.5, -.1, 0., .05, .15, .5, 1e9):
+                total_seconds = calls = solved = 0
+                for pair in bank['validation']:
+                    progress.require(args.screen_seconds)
+                    row = native(args, pair, args.screen_seconds, delay, 'learned',
+                                 worker=bridge, model=model, threshold=threshold)
+                    total_seconds += cap(row, args.screen_seconds)
+                    calls += row.get('checks', 0)
+                    solved += row['outcome'] in SOLVED
+                grid.append(dict(threshold=threshold, capped_seconds=total_seconds, calls=calls, solved=solved))
+            settings.setdefault('learned_validation', {})[backend] = grid
+            eligible = [row for row in grid if row['calls']]
+            best = min(eligible, key=lambda r: (r['capped_seconds'], -r['solved'], r['calls']), default=None)
+            settings['thresholds'][backend] = best['threshold'] if best else 1e9
+    elif args.policy_matrix:
+        settings['thresholds'] = {'cpu': 1e9, 'gpu': 1e9}
+    atomic_json(tuning, settings)
     progress.update('fit', 1, 1)
-    return delay, model
+    return settings, model
 
 
-def evaluate(args, bank, worker, db, model, delay, phase, timeout, repetitions, progress):
+def evaluate(args, bank, worker, db, model, calibration, phase, timeout, repetitions, progress):
+    modes = args.modes
+    delay = calibration['delay']
     pairs = bank[phase]
     per_method = len(pairs) * repetitions
-    total = per_method * len(MODES)
-    counts = {mode: dict(done=0, total=per_method, solved=0, timeouts=0) for mode in MODES}
+    total = per_method * len(modes)
+    counts = {mode: dict(done=0, total=per_method, solved=0, timeouts=0) for mode in modes}
     jobs = 0
     for mode, payload in db.execute('SELECT mode,result FROM runs WHERE phase=?', (phase,)):
         outcome = json.loads(payload)['outcome']
@@ -303,7 +349,7 @@ def evaluate(args, bank, worker, db, model, delay, phase, timeout, repetitions, 
         for pair in pairs:
             seen = {}
             before = jobs
-            for mode in rng.sample(MODES, len(MODES)):
+            for mode in rng.sample(modes, len(modes)):
                 key = (phase, pair['id'], repeat, mode)
                 previous = db.execute('SELECT result FROM runs WHERE phase=? AND pair=? AND repeat=? AND mode=?',
                                       key).fetchone()
@@ -320,10 +366,15 @@ def evaluate(args, bank, worker, db, model, delay, phase, timeout, repetitions, 
                     if result['seconds'] > timeout:
                         result['outcome'] = 'timeout'
                 else:
-                    policy = mode.split('_')[1]
+                    backend, policy = mode.split('_')
                     result = native(args, pair, timeout, delay, policy,
-                                    worker=worker if mode.startswith('gpu') else None,
-                                    model=model if policy == 'learned' else None)
+                                    worker=worker if backend == 'gpu' else None,
+                                    model=model if policy == 'learned' else None,
+                                    threshold=calibration['thresholds'].get(backend, 0.))
+                    if result['outcome'] == 'sat' and 'steps' in result:
+                        result['fms'] = result['steps']
+                    if 'checks' in result:
+                        result['censored_counters'] = False
                 seen[mode] = result
                 if {v['outcome'] for v in seen.values()} >= SOLVED:
                     raise AssertionError(f'SAT/UNSAT disagreement for {pair}: {seen}')
@@ -345,9 +396,10 @@ def report(args, bank, db):
     stats = defaultdict(lambda: dict(outcomes=Counter(), capped_seconds=0.0,
                                      with_counters=0, checks=0, cuts=0))
     times = defaultdict(list)
+    paired_rows = defaultdict(list)
     pair_map = {r['id']: r for r in bank['screen'] + bank['long']}
     complete = set(db.execute('SELECT phase,pair,repeat FROM runs GROUP BY phase,pair,repeat '
-                              'HAVING COUNT(*)=?', (len(MODES),)))
+                              'HAVING COUNT(*)=?', (len(args.modes),)))
     with (args.out / 'records.jsonl').open('w') as stream:
         for phase, pair_id, repeat, mode, payload in db.execute('SELECT * FROM runs ORDER BY phase,pair,repeat,mode'):
             result = json.loads(payload)
@@ -360,6 +412,9 @@ def report(args, bank, db):
                 groups += ['held_out', 'held_out/'+pair['family']]
             timeout = args.screen_seconds if phase == 'screen' else args.long_seconds
             for group in groups:
+                if args.policy_matrix:
+                    paired_rows[(phase, group)].append(dict(
+                        query=pair_id, repeat=repeat, mode=mode, deadline=timeout, **result))
                 s = stats[(phase, group, mode)]
                 s['outcomes'][result['outcome']] += 1
                 elapsed = cap(result, timeout)
@@ -375,6 +430,15 @@ def report(args, bank, db):
             times[phase, group, mode], [.5, .95]).tolist()
         output.setdefault(phase, {}).setdefault(group, {})[mode] = metrics
     atomic_json(args.out / 'summary.json', output)
+    if args.policy_matrix:
+        contrasts = [(arm, 'cpu_base') for arm in args.modes if arm != 'cpu_base']
+        contrasts.extend((f'{backend}_learned', f'{backend}_heuristic') for backend in ('cpu', 'gpu'))
+        paired = {}
+        for (phase, group), rows in paired_rows.items():
+            full_bank = group == 'all' and phase == 'screen' and args.screen_per_family == 0
+            paired.setdefault(phase, {})[group] = paired_report(
+                rows, contrasts, bootstrap=0 if full_bank else 1000)
+        atomic_json(args.out / 'paired.json', paired)
 
 
 def main():
@@ -393,7 +457,10 @@ def main():
     parser.add_argument('--long-repeats', type=int, default=1)
     parser.add_argument('--arc-rounds', type=int, default=8)
     parser.add_argument('--seed', type=int, default=70191)
+    parser.add_argument('--policy-matrix', action='store_true',
+                        help='Add the no-check control, validation calibration, and paired reports')
     args = parser.parse_args()
+    args.modes = (*MODES, 'cpu_base') if args.policy_matrix else MODES
     if args.budget_seconds is not None and (not isfinite(args.budget_seconds) or args.budget_seconds <= 0):
         parser.error('Run budget must be positive and finite')
     if any(not isfinite(v) or v <= 0 for v in (args.screen_seconds, args.long_seconds, args.train_seconds)):
@@ -418,6 +485,10 @@ def main():
                 for k, v in vars(args).items() if k != 'budget_seconds'}
     for key in ('binary', 'pathlad', 'instances'):
         settings[key+'_sha256'] = hashlib.sha256(getattr(args, key).read_bytes()).hexdigest()
+    # Store a list so manifests round-trip through JSON when resuming.
+    settings['modes'] = list(args.modes)
+    if not args.policy_matrix:
+        del settings['modes'], settings['policy_matrix']
     settings['torch'] = torch.__version__
     settings['gpu'] = torch.cuda.get_device_name(worker.device) if worker.device.type == 'cuda' else None
     settings['cuda_visible_devices'] = os.environ.get('CUDA_VISIBLE_DEVICES')
@@ -435,10 +506,11 @@ def main():
         db.execute('CREATE TABLE IF NOT EXISTS runs (phase TEXT, pair INTEGER, repeat INTEGER, mode TEXT, '
                    'result TEXT, PRIMARY KEY (phase,pair,repeat,mode))')
         try:
-            delay, model = calibrate(args, bank, args.out, progress)
-            evaluate(args, bank, worker, db, model, delay, 'screen', args.screen_seconds,
+            calibration, model = calibrate(args, bank, args.out, progress, worker)
+            calibration.setdefault('thresholds', {})
+            evaluate(args, bank, worker, db, model, calibration, 'screen', args.screen_seconds,
                      args.screen_repeats, progress)
-            evaluate(args, bank, worker, db, model, delay, 'long', args.long_seconds,
+            evaluate(args, bank, worker, db, model, calibration, 'long', args.long_seconds,
                      args.long_repeats, progress)
         except BudgetExhausted:
             status = 'budget_exhausted'

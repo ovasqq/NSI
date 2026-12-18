@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+base=${DEXTER_REPO:-"$HOME/subgraph_isomorphism-git"}
+python=${PYTHON:-"$base/.venv-gpu/bin/python"}
+runs=${RUNS:-/raid/ovasqq/neugn-runs}
+raw=${RAW_DIR:-"$base/data/raw"}
+device=${DEVICE:-cuda:0}
+gpu=${GPU:-0}
+stages=("$@")
+if (( ${#stages[@]} == 0 )); then
+    stages=(wikics dblp classic)
+fi
+for stage in "${stages[@]}"; do
+    case "$stage" in wikics|dblp|classic) ;; *) printf 'Unknown stage: %s\n' "$stage" >&2; exit 2 ;; esac
+done
+out=${OUT:-"$runs/check-policy-matrix-$(date +%Y%m%d-%H%M%S)"}
+mkdir -p "$out"
+out=$(realpath "$out")
+exec 8>"$out/.run.lock"
+flock -n 8 || { printf 'Run already active: %s\n' "$out" >&2; exit 1; }
+
+wiki_checkpoint=${WIKICS_CHECKPOINT:-"$base/checkpoints/wikics/paper1000_seed0/model.pt"}
+dblp_checkpoint=${DBLP_CHECKPOINT:-}
+for stage in "${stages[@]}"; do
+    case "$stage" in
+        wikics)
+            [[ -s "$wiki_checkpoint" ]] || { printf 'Missing WikiCS checkpoint: %s\n' "$wiki_checkpoint" >&2; exit 2; }
+            ;;
+        dblp)
+            if [[ -z "$dblp_checkpoint" && -f "$out/dblp-checkpoint.txt" ]]; then
+                dblp_checkpoint=$(<"$out/dblp-checkpoint.txt")
+            fi
+            if [[ -z "$dblp_checkpoint" ]]; then
+                for candidate in "$runs"/dblp_paper_to_1000_*/model.pt; do
+                    if [[ -s "$candidate" && ( -z "$dblp_checkpoint" || "$candidate" -nt "$dblp_checkpoint" ) ]]; then
+                        dblp_checkpoint=$candidate
+                    fi
+                done
+            fi
+            [[ -s "$dblp_checkpoint" ]] || { printf 'Set DBLP_CHECKPOINT to the frozen DBLP weights\n' >&2; exit 2; }
+            [[ -s "$raw/com-dblp.ungraph.txt.gz" ]] || { printf 'Missing SNAP archive: %s\n' "$raw/com-dblp.ungraph.txt.gz" >&2; exit 2; }
+            ;;
+    esac
+done
+
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 PYTHONUNBUFFERED=1
+case "$device" in
+    cuda:0)
+        uuid=$(nvidia-smi -i "$gpu" --query-gpu=uuid --format=csv,noheader)
+        [[ "$uuid" == GPU-* ]] || { printf 'Invalid GPU: %s\n' "$gpu" >&2; exit 2; }
+        export CUDA_VISIBLE_DEVICES=$uuid CUDA_PRESELECTED=1
+        "$python" -c 'import torch; print(torch.cuda.get_device_name(0), (torch.ones(1, device="cuda:0")+1).item())'
+        ;;
+    cpu) "$python" -c 'import torch, numpy, networkx; print(torch.__version__)';;
+    *) printf 'DEVICE must be cpu or cuda:0\n' >&2; exit 2;;
+esac
+
+commit=$(git rev-parse HEAD)
+if [[ -f "$out/git-commit.txt" && $(<"$out/git-commit.txt") != "$commit" ]]; then
+    printf 'Resume with the same Git commit: %s\n' "$out" >&2
+    exit 2
+fi
+printf '%s\n' "$commit" > "$out/git-commit.txt"
+printf 'Run directory: %s\n' "$out" | tee -a "$out/run.log"
+
+for stage in "${stages[@]}"; do
+    printf 'Starting %s at %s\n' "$stage" "$(date -Is)" | tee -a "$out/run.log"
+    case "$stage" in
+        wikics|dblp)
+            graph=$stage
+            checkpoint=$wiki_checkpoint
+            if [[ "$stage" == dblp ]]; then
+                graph=dblp_proxy15
+                checkpoint=$dblp_checkpoint
+                # Pin automatic selection on first use, then reuse it on resume.
+                if [[ ! -f "$out/dblp-checkpoint.txt" ]]; then
+                    printf '%s\n' "$(realpath "$checkpoint")" > "$out/dblp-checkpoint.txt"
+                fi
+            fi
+            exclusions=()
+            exclude_dir="$out/exclusions/$stage"
+            if [[ -d "$exclude_dir" ]]; then
+                for bank in "$exclude_dir"/*.json; do
+                    [[ ! -f "$bank" ]] || exclusions+=(--exclude-bank "$bank")
+                done
+            fi
+            "$python" -m experiments.benchmark_check_policy_matrix \
+                --graph "$graph" --checkpoint "$(realpath "$checkpoint")" --raw-dir "$raw" \
+                --out "$out/$stage" --device "$device" \
+                --train-queries "${TRAIN_QUERIES:-24}" --validation-queries "${VALIDATION_QUERIES:-16}" \
+                --test-queries "${TEST_QUERIES:-60}" --seconds "${LABELED_SECONDS:-2}" \
+                --repeats "${TEST_REPEATS:-3}" --validation-repeats "${VALIDATION_REPEATS:-2}" \
+                "${exclusions[@]}" 2>&1 | tee -a "$out/$stage.log"
+            ;;
+        classic)
+            PROFILE=full PYTHON="$python" RUNS="$runs" DEVICE="$device" GPU="$gpu" \
+                OUT="$out/classic" SCREEN_PER_FAMILY="${SCREEN_PER_FAMILY:-32}" \
+                SCREEN_SECONDS="${SCREEN_SECONDS:-1}" SCREEN_REPEATS="${SCREEN_REPEATS:-3}" \
+                LONG_PER_FAMILY="${LONG_PER_FAMILY:-4}" LONG_SECONDS="${LONG_SECONDS:-20}" \
+                LONG_REPEATS="${LONG_REPEATS:-2}" TRAIN_SECONDS="${CLASSIC_TRAIN_SECONDS:-1}" \
+                bash experiments/launch_pathlad_five.sh --policy-matrix 2>&1 | tee -a "$out/classic.log"
+            ;;
+    esac
+    printf 'Finished %s at %s\n' "$stage" "$(date -Is)" | tee -a "$out/run.log"
+done
+
+"$python" -m experiments.check_policy_export "$out"

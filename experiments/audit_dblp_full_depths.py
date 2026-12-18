@@ -40,7 +40,7 @@ def sample_probes(space, args, rng, *, reorder=None):
             pool[slot] = probe
         return False
 
-    baseline = search(space, seconds=inf, step_limit=args.steps, depths=tuple(args.depths), policy=collect,
+    baseline = search(space, seconds=getattr(args, "seconds", inf), step_limit=args.steps, depths=tuple(args.depths), policy=collect,
                       probe_delays=args.delays, probe_filter=admit, max_probes=len(args.delays)*(args.steps+1),
                       reorder=reorder)
     return baseline, seen, pools
