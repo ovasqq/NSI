@@ -1,11 +1,13 @@
 from collections import Counter
 import json
 import sqlite3
+import sys
 from types import SimpleNamespace
 
 import pytest
 
 from experiments import benchmark_check_policy_matrix as matrix
+from experiments import benchmark_pathlad_five as classic
 from experiments.benchmark_check_policy_matrix import calibrate
 from experiments.check_policy_report import paired_report
 
@@ -86,3 +88,37 @@ def test_resume_test_modes_from_json_reuses_cached_trial(monkeypatch):
         assert cached in rows
         assert bench.evaluate([(case, entry)], modes, {}, {}, 2., 1, "test", db) == rows
         assert ran == ["dfs_rule"]
+
+
+def test_classic_worker_preserves_counters_when_teardown_times_out(tmp_path):
+    binary = tmp_path / "slow-worker"
+    result = json.dumps(dict(outcome="sat", seconds=.01, steps=7, checks=2))
+    binary.write_text(f"#!{sys.executable}\nimport time\nprint({result!r}, flush=True)\ntime.sleep(10)\n")
+    binary.chmod(0o755)
+    args = SimpleNamespace(binary=binary, data=tmp_path, arc_rounds=8, policy_matrix=True)
+    row = classic.native(args, {"pattern": "p", "target": "t"}, 1., 128, "learned", worker=object())
+    assert row["outcome"] == "timeout"
+    assert row["teardown_timeout"]
+    assert (row["steps"], row["checks"]) == (7, 2)
+
+
+def test_classic_calibration_reuses_labels_from_previous_release(tmp_path, monkeypatch):
+    labels = [
+        dict(x=[i] * 6, proof=bool(i), gain_ms=i - .5)
+        for i in range(2)
+    ]
+    (tmp_path / "training.jsonl").write_text("".join(json.dumps(row) + "\n" for row in labels))
+    (tmp_path / "model.txt").write_text("previously fitted model")
+    args = SimpleNamespace(screen_seconds=1., policy_matrix=True)
+    bank = {"train": [{"id": 3}], "validation": [{"id": 4}]}
+    progress = classic.Progress(tmp_path, None)
+
+    def native(args, pair, timeout, delay, policy, **kwargs):
+        assert policy != "collect"
+        return dict(outcome="unsat", seconds=.1, checks=1)
+
+    monkeypatch.setattr(classic, "native", native)
+    settings, _ = classic.calibrate(args, bank, tmp_path, progress, worker=object())
+    assert settings["events"] == 2
+    assert settings["proofs"] == 1
+    assert set(settings["thresholds"]) == {"cpu", "gpu"}

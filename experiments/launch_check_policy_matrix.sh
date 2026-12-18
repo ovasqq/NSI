@@ -61,14 +61,15 @@ commit=$(git rev-parse HEAD)
 if [[ -f "$out/git-commit.txt" ]]; then
     previous_commit=$(<"$out/git-commit.txt")
     if [[ "$previous_commit" != "$commit" ]]; then
-        # Both earlier releases use the same trial keys and test protocol.
+        # The published revisions use the same trial keys and test protocol.
         if [[ "$previous_commit" != 7e77a1703eca46a80eb12cf46fd75752b33ef14b &&
-              "$previous_commit" != c8394e919471969ae124ddf0b41b2c27fbb91655 ]] ||
-           [[ $(git rev-parse "$commit^") != c8394e919471969ae124ddf0b41b2c27fbb91655 ]]; then
+              "$previous_commit" != c8394e919471969ae124ddf0b41b2c27fbb91655 &&
+              "$previous_commit" != 75c1cd60d37fdc72840aa9de82308932a061c5af ]] ||
+           [[ $(git rev-parse "$commit^") != 75c1cd60d37fdc72840aa9de82308932a061c5af ]]; then
             printf 'Resume with the same Git commit: %s\n' "$out" >&2
             exit 2
         fi
-        printf '%s %s -> %s (compatible validation resume)\n' "$(date -Is)" "$previous_commit" "$commit" |
+        printf '%s %s -> %s (compatible experiment resume)\n' "$(date -Is)" "$previous_commit" "$commit" |
             tee -a "$out/git-upgrades.log" "$out/run.log"
     fi
 fi

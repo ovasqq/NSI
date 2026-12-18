@@ -132,8 +132,15 @@ def native(args, pair, timeout, delay, policy, *, worker=None, model=None, sampl
                     if result is None:
                         return {'outcome': 'timeout', 'seconds': timeout,
                                 'actual_seconds': perf_counter() - started, 'censored_counters': True}
-                    if process.wait(timeout=max(0.01, deadline - perf_counter())) != 0:
-                        raise RuntimeError(f'Arc client failed: {pair}')
+                    try:
+                        status = process.wait(timeout=max(0., hard_deadline - perf_counter()))
+                    except subprocess.TimeoutExpired:
+                        # Keep counters from the final record, but charge the deadline.
+                        result['outcome'] = 'timeout'
+                        result['teardown_timeout'] = True
+                    else:
+                        if status != 0:
+                            raise RuntimeError(f'Arc client failed: {pair}')
             finally:
                 if process.poll() is None:
                     process.kill()
@@ -262,37 +269,50 @@ def calibrate(args, bank, out, progress, worker):
     if model.is_file() and tuning.is_file():
         progress.update('calibration_cached', 1, 1)
         return json.loads(tuning.read_text()), model
-    costs = {}
-    done, total = 0, len(DELAYS) * len(bank['validation'])
-    progress.update('validation', done, total)
-    for delay in DELAYS:
-        costs[delay] = 0.0
-        for pair in bank['validation']:
-            progress.require(args.screen_seconds)
-            result = native(args, pair, args.screen_seconds, delay, 'heuristic')
-            costs[delay] += cap(result, args.screen_seconds)
-            done += 1
-            progress.update('validation', done, total, log=done % 10 == 0 or done == total)
+    rule_path = out / 'heuristic_validation.json'
+    if rule_path.is_file():
+        costs = {int(delay): cost for delay, cost in json.loads(rule_path.read_text()).items()}
+        progress.update('validation_cached', 1, 1)
+    else:
+        costs = {}
+        done, total = 0, len(DELAYS) * len(bank['validation'])
+        progress.update('validation', done, total)
+        for delay in DELAYS:
+            costs[delay] = 0.0
+            for pair in bank['validation']:
+                progress.require(args.screen_seconds)
+                result = native(args, pair, args.screen_seconds, delay, 'heuristic')
+                costs[delay] += cap(result, args.screen_seconds)
+                done += 1
+                progress.update('validation', done, total, log=done % 10 == 0 or done == total)
+        atomic_json(rule_path, costs)
     delay = min(DELAYS, key=costs.get)
-    # Collect before evaluating test cases, using only the selected CPU check.
-    samples = out / 'collect.tmp'
-    training = []
-    done, total = 0, len(DELAYS) * len(bank['train'])
-    progress.update('train_labels', done, total)
-    for train_delay in DELAYS:
-        for pair in bank['train']:
-            progress.require(args.train_seconds)
-            samples.unlink(missing_ok=True)
-            native(args, pair, args.train_seconds, train_delay, 'collect', samples=samples)
-            if samples.is_file():
-                # A forced deadline may leave a partial trailing record.
-                content = samples.read_bytes().splitlines(keepends=True)
-                training.extend({**json.loads(line), 'pair_id': pair['id'], 'delay': train_delay}
-                                for line in content if line.endswith(b'\n'))
-            done += 1
-            progress.update('train_labels', done, total, log=done % 10 == 0 or done == total)
-    samples.unlink(missing_ok=True)
-    (out / 'training.jsonl').write_text(''.join(json.dumps(row)+'\n' for row in training))
+    # Older runs write the fitted model only after the training file is complete.
+    training_path = out / 'training.jsonl'
+    if training_path.is_file() and model.is_file():
+        training = [json.loads(line) for line in training_path.read_text().splitlines()]
+        progress.update('train_labels_cached', 1, 1)
+    else:
+        samples = out / 'collect.tmp'
+        training = []
+        done, total = 0, len(DELAYS) * len(bank['train'])
+        progress.update('train_labels', done, total)
+        for train_delay in DELAYS:
+            for pair in bank['train']:
+                progress.require(args.train_seconds)
+                samples.unlink(missing_ok=True)
+                native(args, pair, args.train_seconds, train_delay, 'collect', samples=samples)
+                if samples.is_file():
+                    # A forced deadline may leave a partial trailing record.
+                    content = samples.read_bytes().splitlines(keepends=True)
+                    training.extend({**json.loads(line), 'pair_id': pair['id'], 'delay': train_delay}
+                                    for line in content if line.endswith(b'\n'))
+                done += 1
+                progress.update('train_labels', done, total, log=done % 10 == 0 or done == total)
+        samples.unlink(missing_ok=True)
+        draft = training_path.with_suffix('.tmp')
+        draft.write_text(''.join(json.dumps(row)+'\n' for row in training))
+        draft.replace(training_path)
     progress.update('fit', 0, 1)
     proofs = sum(row['proof'] for row in training)
     trainable = 0 < proofs < len(training)
@@ -306,9 +326,13 @@ def calibrate(args, bank, out, progress, worker):
         model.write_text('nsi-arc-gate-v1\n0 0 0 0 0 0 0\n')
         settings['fallback'] = 'insufficient_training_class_contrast'
     if args.policy_matrix and trainable:
-        for backend, bridge in (('cpu', None), ('gpu', worker)):
+        backends = (('cpu', None), ('gpu', worker))
+        thresholds = (-.5, -.1, 0., .05, .15, .5, 1e9)
+        done, total = 0, len(backends) * len(thresholds) * len(bank['validation'])
+        progress.update('learned_validation', done, total)
+        for backend, bridge in backends:
             grid = []
-            for threshold in (-.5, -.1, 0., .05, .15, .5, 1e9):
+            for threshold in thresholds:
                 total_seconds = calls = solved = 0
                 for pair in bank['validation']:
                     progress.require(args.screen_seconds)
@@ -317,6 +341,9 @@ def calibrate(args, bank, out, progress, worker):
                     total_seconds += cap(row, args.screen_seconds)
                     calls += row.get('checks', 0)
                     solved += row['outcome'] in SOLVED
+                    done += 1
+                    if done % 10 == 0 or done == total:
+                        progress.update('learned_validation', done, total)
                 grid.append(dict(threshold=threshold, capped_seconds=total_seconds, calls=calls, solved=solved))
             settings.setdefault('learned_validation', {})[backend] = grid
             eligible = [row for row in grid if row['calls']]
