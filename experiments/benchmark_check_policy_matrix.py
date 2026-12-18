@@ -116,7 +116,7 @@ class Benchmark:
                  mode_order=None, progress=None):
         rows = []
         cached_count = 0
-        requested = set(modes)
+        requested = {mode[0] for mode in modes}
         mode_order = modes if mode_order is None else mode_order
         config = SimpleNamespace(**(vars(self.args) | {"seconds": seconds}))
         for i, (case, entry) in enumerate(cases):
@@ -124,9 +124,9 @@ class Benchmark:
             for repeat in range(repeats):
                 rng = Random(f"{self.args.seed}/{split}/{case.key}/{repeat}")
                 for mode in rng.sample(mode_order, len(mode_order)):
-                    if mode not in requested:
+                    name = mode[0]
+                    if name not in requested:
                         continue
-                    name, rank = mode[:2]
                     key = (split, case.key, repeat, name)
                     cached = db.execute("SELECT row FROM trials WHERE split=? AND query=? AND repeat=? AND mode=?", key).fetchone()
                     if cached:
