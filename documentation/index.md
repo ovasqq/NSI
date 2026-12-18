@@ -4,6 +4,7 @@
 
 ## PathLAD+ и Classic
 
+- [Результаты 15-минутного серверного замера пяти методов](experiments/comparison/pathlad-five-15min-results.md)
 - [Серверный протокол для пяти методов и 15-минутный профиль](experiments/comparison/pathlad-five-server-protocol.md)
 - [Локальное сравнение Python DFS и PathLAD+](experiments/comparison/pathlad-plus-classic-pilot.md)
 - [Порт DFS на C++ и пилот обучаемого вызова](experiments/comparison/cpp-dfs-proof-gate.md)

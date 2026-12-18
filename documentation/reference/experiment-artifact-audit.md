@@ -15,8 +15,9 @@
 | [Локальный пилот Classic](../experiments/comparison/pathlad-plus-classic-pilot.md) | `pathlad-classic-paired-results.tar.gz` | `classic-1s/` и `phase-5s/`, в каждом есть сводка и записи |
 | [C++ DFS и обучаемый вызов](../experiments/comparison/cpp-dfs-proof-gate.md) | `cpp-dfs-proof-gate-results.tar.gz` | `classic-base-1s.jsonl`, `pilot-3x/summary.json`, `pilot-3x/records.jsonl` |
 | [C++ DFS на исключённых семействах](../experiments/comparison/cpp-proof-gate-held-out-families.md) | `cpp-proof-held-out-families.tar.gz` | `pairs.json`, модели по семействам, записи пилота |
+| [Пять методов на Classic, 15-минутный пилот](../experiments/comparison/pathlad-five-15min-results.md) | `pathlad-five-15min-reports.tar.gz` | Все 340 попыток в `records.jsonl` и `runs.sqlite`, а также `summary.json`, `manifest.json`, `bank.json`, `calibration.json` и `progress.json` |
 
-Доступные архивы относятся к перечисленным сериям. Для отдельного пятистороннего замера PathLAD+ на Dexter используйте архив `$OUT-reports.tar.gz`, созданный его лаунчером после запуска. [Протокол пяти методов](../experiments/comparison/pathlad-five-server-protocol.md) · [Карта веток](../git-branches.md)
+Доступные архивы относятся к перечисленным сериям. [Протокол пяти методов](../experiments/comparison/pathlad-five-server-protocol.md) · [Карта веток](../git-branches.md)
 
 ## Подтверждённые источники DBLP
 

@@ -12,7 +12,7 @@
 | [`wikics-neugn-forced-gate`](https://github.com/ovasqq/NSI/tree/wikics-neugn-forced-gate) · `92f812c` | Отдельный эксперимент на WikiCS. Замороженные представления NeuGN помогают решить, когда вызвать проверку вынужденной цепочки. | `experiments/launch_wikics_neugn_forced_gate.sh` |
 | [`dblp-paper-vs-dfs`](https://github.com/ovasqq/NSI/tree/dblp-paper-vs-dfs) · `2cdc0ac` | Сравнение Paper NeuGN с динамическим DFS на DBLP 24/32 по времени, покрытию и шагам поиска. | `experiments/launch_dblp_paper_vs_dfs.sh`, [отчёт](experiments/dblp/paper-neugn-vs-dfs-results.md) |
 | [`dblp-fms-paper-compare`](https://github.com/ovasqq/NSI/tree/dblp-fms-paper-compare) · `6e5f637` | Продолжение DBLP-сравнения. FMS для адаптивного DFS, DFS с GQL-порядком и NeuGN с GQL-порядком и остаточными доменами. Добавлены дедлайн на запрос и продолжение прогона. | `experiments/launch_dblp_fms.sh`, [отчёт](experiments/dblp/paper-neugn-vs-dfs-results.md) |
-| [`pathlad-five`](https://github.com/ovasqq/NSI/tree/pathlad-five) · `dc9da27` | PathLAD+ против четырёх сочетаний C++ DFS на Classic: CPU/CUDA и эвристический/обучаемый вызов. Короткий профиль до 15 минут, счётчики и сохранение попыток в SQLite. | `experiments/launch_pathlad_five.sh`, [протокол запуска](experiments/comparison/pathlad-five-server-protocol.md) |
+| [`pathlad-five`](https://github.com/ovasqq/NSI/tree/pathlad-five) · `dc9da27` | PathLAD+ против четырёх сочетаний C++ DFS на Classic: CPU/CUDA и эвристический/обучаемый вызов. Короткий профиль до 15 минут, счётчики и сохранение попыток в SQLite. | `experiments/launch_pathlad_five.sh`, [протокол запуска](experiments/comparison/pathlad-five-server-protocol.md), [результаты пилота](experiments/comparison/pathlad-five-15min-results.md) |
 
 ## Как читать историю
 
