@@ -32,22 +32,23 @@ PathLAD+ собран из исходного C-каталога коммита 
 
 ## Запуск на Dexter
 
-Команды выполняет пользователь. Агент не подключается к серверу. Сначала проверить доступность выбранной карты.
+Команды выполняет пользователь. Первый запуск использует отдельное рабочее дерево для ветки `pathlad-five`, сохраняя локальные правки и результаты в основной серверной копии. Номер `GPU=0` относится к физической карте. Проверьте её загрузку перед запуском.
 
 ```bash
-cd ~/subgraph_isomorphism-git
-git fetch origin
-git switch pathlad-five
-git pull --ff-only
-nvidia-smi
-tmux new -s pathlad-five
+cd "$HOME/subgraph_isomorphism-git" &&
+git fetch origin refs/heads/pathlad-five:refs/remotes/origin/pathlad-five &&
+git worktree add --detach "$HOME/subgraph_isomorphism-pathlad-five" origin/pathlad-five &&
+nvidia-smi -i 0
 ```
 
-Внутри tmux:
+Запуск в отдельной сессии.
 
 ```bash
-GPU=0 OUT="/raid/ovasqq/neugn-runs/pathlad-five-15min" bash experiments/launch_pathlad_five.sh
+tmux new -s pathlad-five-15min -c "$HOME/subgraph_isomorphism-pathlad-five" \
+  'GPU=0 PYTHON="$HOME/subgraph_isomorphism-git/.venv-gpu/bin/python" OUT=/raid/ovasqq/neugn-runs/pathlad-five-15min bash experiments/launch_pathlad_five.sh'
 ```
+
+Для продолжения прерванного прогона используйте то же дерево, GPU, настройки и `OUT`. Для замера на новой версии кода сначала обновите отдельное дерево по [руководству Dexter](../../guides/dexter-server-runbook.md#отдельное-рабочее-дерево) и выберите новый `OUT`. [Карта веток](../../git-branches.md)
 
 Из другого терминала можно следить за тем же запуском.
 

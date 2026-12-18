@@ -4,6 +4,20 @@
 
 Все 12 прямых ссылок на JSON и JSONL открываются в текущем рабочем дереве. Из них Git отслеживает только `experiments/results/wikics_full_depth_cpu/test_records.jsonl`. Остальные 11 ссылок зависят от локальных артефактов в `experiments/results/`: три файла протоколов DBLP, три файла пилотов Hamster и пять файлов сравнения архитектур и покрытия WikiCS. Чтобы ссылки открывались в свежем клоне, понадобятся эти артефакты по тем же путям.
 
+## Архивы последних сравнений
+
+| Эксперимент | Архив | Что смотреть |
+| --- | --- | --- |
+| [DBLP FMS](../experiments/dblp/paper-neugn-vs-dfs-results.md) | `dblp_fms_paper_9pbfxWsx_reports.tar.gz` | `manifest.json`, `queries.json`, `summary.json`, `records.jsonl`, `run.log`, `exit_code` |
+| [Момент вызова на WikiCS и NELL](../experiments/comparison/proof-gate-and-fragment-server-results.md) | `proof_gate_suite_c0N9QUT7_json.tar.gz` | `manifest.json`, `summary.json` и `records.jsonl` в каталогах этапов |
+| [Выбор фрагментов на DBLP](../experiments/comparison/proof-gate-and-fragment-server-results.md) | `proof_fragments_retry_dOq6UuEA_reports.tar.gz` | `dblp/test.json`, `dblp/fragment_audit.json`, `dblp/label_counts.json` |
+| [WikiCS и LastFM](../experiments/comparison/neugn-paper-baseline-audit.md) | `neugn-paper-baseline-audit.tar.gz` | По графу и конфигурации сохранены `queries.json`, `summary.json` и `records.jsonl` |
+| [Локальный пилот Classic](../experiments/comparison/pathlad-plus-classic-pilot.md) | `pathlad-classic-paired-results.tar.gz` | `classic-1s/` и `phase-5s/`, в каждом есть сводка и записи |
+| [C++ DFS и обучаемый вызов](../experiments/comparison/cpp-dfs-proof-gate.md) | `cpp-dfs-proof-gate-results.tar.gz` | `classic-base-1s.jsonl`, `pilot-3x/summary.json`, `pilot-3x/records.jsonl` |
+| [C++ DFS на исключённых семействах](../experiments/comparison/cpp-proof-gate-held-out-families.md) | `cpp-proof-held-out-families.tar.gz` | `pairs.json`, модели по семействам, записи пилота |
+
+Доступные архивы относятся к перечисленным сериям. Для отдельного пятистороннего замера PathLAD+ на Dexter используйте архив `$OUT-reports.tar.gz`, созданный его лаунчером после запуска. [Протокол пяти методов](../experiments/comparison/pathlad-five-server-protocol.md) · [Карта веток](../git-branches.md)
+
 ## Подтверждённые источники DBLP
 
 | Эксперимент | Архив в `~/Downloads` | Файлы внутри архива |

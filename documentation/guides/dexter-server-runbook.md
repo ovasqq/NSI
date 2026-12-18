@@ -1,6 +1,6 @@
 # Работа с сервером Dexter
 
-Актуализировано 18 ноября 2026. Для агентов проекта subgraph_isomorphism. Результаты и текущее состояние исследований описаны в [residual-pair-transformer-handoff.md](../experiments/wikics/residual-pair-transformer-handoff.md).
+Ветку и лаунчер выбирайте по [карте веток](../git-branches.md). Отчёты по экспериментам собраны в [оглавлении](../index.md).
 
 ## Кто выполняет серверные действия
 
@@ -32,20 +32,39 @@
 
 Окружение `.venv-gpu` уже работало с A100 и проверено настоящей операцией CUDA. В начале сессии использовалась CPU-сборка torch, и CUDA была недоступна. Не заменять рабочий GPU-Python на произвольный python. Версия CUDA в nvidia-smi описывает возможности драйвера и сама по себе не подтверждает CUDA-сборку torch.
 
-На сервере видны несколько устройств, включая A100 80 ГБ и display-GPU. Последний выбранный пользователем GPU — физический индекс 2. Ранее использовался индекс 4. Состояние их загрузки нужно проверять заново.
+На сервере несколько устройств, включая A100 80 ГБ и display-GPU. Для пилота PathLAD+ выбран физический GPU 0. Перед каждым запуском проверьте загрузку нужного устройства через `nvidia-smi`.
 
 Секретные ключи и passphrase остаются у пользователя. Для диагностики их содержимое не требуется.
 
 ## Обычный рабочий процесс
 
-1. Агент правит локальный код и выполняет нужные тесты.
-2. Агент даёт явный список файлов для commit. В локальном репозитории много посторонних изменений, поэтому git add . здесь не подходит.
-3. Пользователь коммитит и пушит с ноутбука.
-4. Пользователь подключается к серверу и делает git pull --ff-only.
-5. Пользователь запускает эксперимент в tmux на выбранном GPU.
-6. Пользователь скачивает архив с результатами, агент разбирает его локально.
+1. Выберите ветку и лаунчер по [карте веток](../git-branches.md).
+2. Проверьте локальный diff и тесты. В коммит включайте явный список файлов эксперимента. Публикуйте проверенный коммит в согласованную ветку.
+3. На Dexter выполните `git fetch` и подготовьте отдельное рабочее дерево. Для уже чистой копии на нужной ветке подходит `git pull --ff-only`.
+4. Запустите эксперимент в `tmux`, укажите рабочий Python, GPU и каталог вывода.
+5. Сохраните SHA из `git rev-parse HEAD` рядом с результатами и скачайте отчёты для анализа.
 
-В прошлых частях сессии ограничения среды мешали агенту писать в .git. Это не общее правило Git и не повод утверждать, что пользователь не может выполнить git commit. Текущая договорённость — команды commit/push выполняет пользователь. Не выполнять reset --hard, clean или checkout поверх чужих изменений.
+Пользователь может поручить агенту commit и push в GitHub. Подключение к Dexter и его команды по-прежнему выполняет пользователь.
+
+### Отдельное рабочее дерево
+
+Если `git switch` сообщает, что переключение перезапишет локальные правки или незатреканные результаты, Git остановился до смены ветки. Создайте отдельное дерево из опубликованного коммита. Пример для первого запуска PathLAD+.
+
+```bash
+cd "$HOME/subgraph_isomorphism-git" &&
+git fetch origin refs/heads/pathlad-five:refs/remotes/origin/pathlad-five &&
+git worktree add --detach "$HOME/subgraph_isomorphism-pathlad-five" origin/pathlad-five
+```
+
+Если дерево уже создано, для новой ревизии обновите только его после завершения запущенного в нём эксперимента. Сначала посмотрите `git status --short` в этом дереве. Следующие команды рассчитаны на чистую копию.
+
+```bash
+cd "$HOME/subgraph_isomorphism-git" &&
+git fetch origin refs/heads/pathlad-five:refs/remotes/origin/pathlad-five &&
+git -C "$HOME/subgraph_isomorphism-pathlad-five" switch --detach origin/pathlad-five
+```
+
+Рабочее дерево получает файлы из Git. Для существующего CUDA-окружения передайте абсолютный путь через `PYTHON`. Если лаунчер использует локальные графы или чекпойнты, проверьте их расположение по протоколу ветки. Замер PathLAD+ подготавливает авторский Classic сам. [Команда запуска и просмотр прогресса](../experiments/comparison/pathlad-five-server-protocol.md#запуск-на-dexter)
 
 ## Подключение и tmux
 
@@ -81,8 +100,8 @@ tmux attach -t neugn-pair
 ```bash
 cd ~/subgraph_isomorphism-git
 nvidia-smi
-PYTHON=.venv-gpu/bin/python
-GPU=2
+PYTHON="$HOME/subgraph_isomorphism-git/.venv-gpu/bin/python"
+GPU=0
 
 export CUDA_VISIBLE_DEVICES="$(nvidia-smi -i "$GPU" --query-gpu=uuid --format=csv,noheader)"
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
@@ -90,7 +109,7 @@ export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 "$PYTHON" -c 'import torch; print(torch.__version__, torch.version.cuda); x=torch.ones(1, device="cuda:0"); print(torch.cuda.get_device_name(0), (x+1).item())'
 ```
 
-После выбора физического GPU через CUDA_VISIBLE_DEVICES этот единственный видимый устройству Python GPU имеет индекс cuda:0. Физический индекс 2 не нужно подставлять в --device cuda:2.
+После выбора физического GPU через CUDA_VISIBLE_DEVICES этот единственный видимый устройству Python GPU имеет индекс cuda:0. Аргумент Python для единственного видимого GPU — `--device cuda:0` независимо от его физического индекса.
 
 Проверка UUID через nvidia-smi возвращает нужное устройство независимо от наличия display-GPU в общей нумерации.
 

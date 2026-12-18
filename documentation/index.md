@@ -1,9 +1,17 @@
 # Документация NSI
 
-Последние результаты — [сравнение двух версий NeuGN на Hamster и WikiCS](experiments/comparison/neugn-legacy-vs-paper-hamster-wikics.md) и [сводка по NeuGN и проверкам на DBLP](experiments/dblp/neugn-and-fragment-followup.md). Более ранние прогоны перечислены в [аудите артефактов](reference/experiment-artifact-audit.md).
+[Карта веток Git](git-branches.md) связывает эксперименты с кодом и лаунчерами. [Руководство Dexter](guides/dexter-server-runbook.md) описывает запуск в отдельном рабочем дереве. [Аудит артефактов](reference/experiment-artifact-audit.md) перечисляет архивы и файлы результатов.
+
+## PathLAD+ и Classic
+
+- [Серверный протокол для пяти методов и 15-минутный профиль](experiments/comparison/pathlad-five-server-protocol.md)
+- [Локальное сравнение Python DFS и PathLAD+](experiments/comparison/pathlad-plus-classic-pilot.md)
+- [Порт DFS на C++ и пилот обучаемого вызова](experiments/comparison/cpp-dfs-proof-gate.md)
+- [Обучаемый вызов при исключении целых семейств Classic](experiments/comparison/cpp-proof-gate-held-out-families.md)
 
 ## DBLP
 
+- [NeuGN Paper против DFS. Время и FMS](experiments/dblp/paper-neugn-vs-dfs-results.md)
 - [DBLP. Проверка фрагмента и разметка ранних состояний](experiments/dblp/fragment-propagation-and-early-labeling.md)
 - [DBLP 48/64. Аудит доказательств FULL по глубине](experiments/dblp/full-depth-proof-audit.md)
 - [DBLP 48/64. Абляции глубины и задержки FULL](experiments/dblp/full-policy-depth-and-delay-ablation.md)
@@ -41,6 +49,8 @@
 
 ## Сравнения между графами
 
+- [Аудит базовой линии NeuGN на WikiCS и LastFM](experiments/comparison/neugn-paper-baseline-audit.md)
+- [Серверные прогоны проверок на WikiCS, NELL и DBLP](experiments/comparison/proof-gate-and-fragment-server-results.md)
 - [Какую ветвь глубокого DFS можно закрыть выбором фрагмента](experiments/comparison/deep-fragment-oracle-hamster-wikics.md)
 - [Стоимость решения о проверке в одном узле DFS](experiments/comparison/dfs-check-decision-latency.md)
 - [GPU-проверки на Hamster и WikiCS](experiments/comparison/gpu-check-selectors-hamster-wikics.md)
@@ -50,6 +60,7 @@
 
 ## Руководства
 
+- [Карта веток Git](git-branches.md)
 - [Работа с сервером Dexter](guides/dexter-server-runbook.md)
 
 ## Справочник проекта

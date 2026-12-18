@@ -1,42 +1,33 @@
 # WikiCS и NELL на GPU 0
 
-Команды публикации выполняются на ноутбуке, обновление и прогоны — в терминале Dexter. `servers.md` запрещает подключение к Dexter из облачного окружения.
-
-## Ноутбук
-
-Скачайте `proof-gate-bdc0163.bundle`. Он содержит коммит эксперимента поверх опубликованной ветки `proof-gate` с базой `bdc0163`.
-
-```bash
-git switch proof-gate &&
-git bundle verify "$HOME/Downloads/proof-gate-bdc0163.bundle" &&
-git fetch "$HOME/Downloads/proof-gate-bdc0163.bundle" refs/heads/proof-gate-delivery &&
-git merge --ff-only FETCH_HEAD &&
-git push origin proof-gate
-```
+Код уже опубликован в `proof-gate`. Для воспроизведения исходной серии из отчёта можно зафиксировать её SHA `29b40a4`. Актуальная версия ветки также включает более поздние эксперименты выбора фрагментов. Команды на Dexter выполняет пользователь. [Карта веток](documentation/git-branches.md) · [Отчёт по прогону](documentation/experiments/comparison/proof-gate-and-fragment-server-results.md)
 
 ## Dexter
 
-В рабочей копии со своими изменениями сначала сохраните их в отдельной ветке. Для чистой копии выполните
+Первый запуск в отдельном рабочем дереве.
 
 ```bash
-cd "$HOME/subgraph_isomorphism-git"
-git fetch origin refs/heads/proof-gate:refs/remotes/origin/proof-gate
-if git show-ref --verify --quiet refs/heads/proof-gate; then
-  git switch proof-gate
-else
-  git switch -c proof-gate --track origin/proof-gate
-fi
-git pull --ff-only origin proof-gate
+cd "$HOME/subgraph_isomorphism-git" &&
+git fetch origin refs/heads/proof-gate:refs/remotes/origin/proof-gate &&
+git worktree add --detach "$HOME/subgraph_isomorphism-proof-gate" origin/proof-gate &&
 nvidia-smi -i 0
+```
+
+В этом дереве должны быть доступны данные WikiCS и NELL. Если они лежат в `data/raw` основной копии, можно добавить ссылку при подготовке дерева. Команда `ln -sT` остановится, если целевой путь уже занят.
+
+```bash
+ln -sT "$HOME/subgraph_isomorphism-git/data/raw" \
+  "$HOME/subgraph_isomorphism-proof-gate/data/raw"
 ```
 
 Когда GPU 0 свободен, запустите всю серию в одной сессии.
 
 ```bash
-bash experiments/launch_proof_gate_suite.sh
+tmux new -s proof-gate -c "$HOME/subgraph_isomorphism-proof-gate" \
+  'PYTHON="$HOME/subgraph_isomorphism-git/.venv-gpu/bin/python" WIKICS_CHECKPOINT="$HOME/subgraph_isomorphism-git/checkpoints/wikics/paper1000_seed0/model.pt" bash experiments/launch_proof_gate_suite.sh'
 ```
 
-Скрипт проверяет оба чекпойнта, выбирает физический GPU 0 по UUID и выполняет этапы последовательно. WikiCS по умолчанию использует `checkpoints/wikics/paper1000_seed0/model.pt`. NELL использует `neugn/model.pt` из прежнего запуска `nell_planetoid_gpu_selector_sAIrIzGU`. Пути можно задать переменными `WIKICS_CHECKPOINT` и `NELL_CHECKPOINT`. Переменная `PYTHON` заменяет `.venv-gpu/bin/python`. Команда `DRY_RUN=1 bash experiments/launch_proof_gate_suite.sh` печатает все вызовы с аргументами. Запуск одного графа задаётся переменной `GRAPH=wikics` или `GRAPH=nell_planetoid`.
+Скрипт проверяет оба чекпойнта, выбирает физический GPU 0 по UUID и выполняет этапы последовательно. NELL по умолчанию использует `neugn/model.pt` из прежнего запуска `nell_planetoid_gpu_selector_sAIrIzGU`. Переопределить пути можно переменными `WIKICS_CHECKPOINT` и `NELL_CHECKPOINT`. Команда `DRY_RUN=1 bash experiments/launch_proof_gate_suite.sh` печатает все вызовы с аргументами. Запуск одного графа задаётся переменной `GRAPH=wikics` или `GRAPH=nell_planetoid`.
 
 ## Что запускается
 
