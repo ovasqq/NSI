@@ -58,9 +58,20 @@ case "$device" in
 esac
 
 commit=$(git rev-parse HEAD)
-if [[ -f "$out/git-commit.txt" && $(<"$out/git-commit.txt") != "$commit" ]]; then
-    printf 'Resume with the same Git commit: %s\n' "$out" >&2
-    exit 2
+if [[ -f "$out/git-commit.txt" ]]; then
+    previous_commit=$(<"$out/git-commit.txt")
+    if [[ "$previous_commit" != "$commit" ]]; then
+        # This upgrade changes only validation scheduling. The fits, trial
+        # identities and test protocol are compatible with the first release.
+        if [[ "$previous_commit" != 7e77a1703eca46a80eb12cf46fd75752b33ef14b ]] ||
+           ! git merge-base --is-ancestor "$previous_commit" "$commit" ||
+           [[ $(git rev-list --count "$previous_commit..$commit") != 1 ]]; then
+            printf 'Resume with the same Git commit: %s\n' "$out" >&2
+            exit 2
+        fi
+        printf '%s %s -> %s (staged validation)\n' "$(date -Is)" "$previous_commit" "$commit" |
+            tee -a "$out/git-upgrades.log" "$out/run.log"
+    fi
 fi
 printf '%s\n' "$commit" > "$out/git-commit.txt"
 printf 'Run directory: %s\n' "$out" | tee -a "$out/run.log"

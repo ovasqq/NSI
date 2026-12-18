@@ -112,18 +112,25 @@ class Benchmark:
             if (i + 1) % 20 == 0:
                 print(f"Training traces: {i + 1}/{len(cases)}", flush=True)
 
-    def evaluate(self, cases, modes, gates, thresholds, seconds, repeats, split, db):
+    def evaluate(self, cases, modes, gates, thresholds, seconds, repeats, split, db, *,
+                 mode_order=None, progress=None):
         rows = []
+        cached_count = 0
+        requested = set(modes)
+        mode_order = modes if mode_order is None else mode_order
         config = SimpleNamespace(**(vars(self.args) | {"seconds": seconds}))
         for i, (case, entry) in enumerate(cases):
             prepared = None
             for repeat in range(repeats):
                 rng = Random(f"{self.args.seed}/{split}/{case.key}/{repeat}")
-                for mode in rng.sample(modes, len(modes)):
+                for mode in rng.sample(mode_order, len(mode_order)):
+                    if mode not in requested:
+                        continue
                     name, rank = mode[:2]
                     key = (split, case.key, repeat, name)
                     cached = db.execute("SELECT row FROM trials WHERE split=? AND query=? AND repeat=? AND mode=?", key).fetchone()
                     if cached:
+                        cached_count += 1
                         rows.append(json.loads(cached[0]))
                         continue
                     if prepared is None:
@@ -139,7 +146,8 @@ class Benchmark:
                     db.commit()
                     rows.append(row)
             if (i + 1) % 20 == 0 or i + 1 == len(cases):
-                print(f"{split}: {i + 1}/{len(cases)}", flush=True)
+                print(f"{progress or split}: {i + 1}/{len(cases)} queries "
+                      f"({cached_count} reused, {len(rows) - cached_count} new trials)", flush=True)
         return rows
 
 
@@ -155,6 +163,8 @@ def ridge(rows):
 def calibrate(benchmark, labels, cases, db):
     args = benchmark.args
     modes, gates, thresholds, options = [], {}, {}, {}
+    # Preserve the original fit order, candidate names and thresholds so rows
+    # written by the one-pass calibration refer to the same fitted policies.
     for rank in RANKERS:
         modes.append((rank + "_off", rank, "skip", 0, False))
         for delay in args.delays:
@@ -169,23 +179,32 @@ def calibrate(benchmark, labels, cases, db):
                     modes.append((name, rank, "light_domains", delay, False))
                     thresholds[name], gates[name] = threshold, gate
                     options[name] = family
-    rows = benchmark.evaluate(cases, modes, gates, thresholds, args.seconds, args.validation_repeats,
-                              "validation", db)
     grouped = defaultdict(list)
-    for row in rows:
-        grouped[row["mode"]].append(row)
+
+    def measure(subset, progress):
+        if subset:
+            for row in benchmark.evaluate(cases, subset, gates, thresholds, args.seconds,
+                                          args.validation_repeats, "validation", db,
+                                          mode_order=modes, progress=progress):
+                grouped[row["mode"]].append(row)
 
     def cost(mode):
         runs = grouped[mode[0]]
         return (sum(charged(row) for row in runs), -sum(row["solved"] for row in runs),
                 sum(row["checks"] for row in runs), mode[0])
 
+    controls = [m for m in modes if m[2] != "light_domains"]
+    measure(controls, "Validation 1/2 (heuristics)")
+    rules = {rank: min((m for m in controls if m[1] == rank and m[2] == "full"), key=cost)
+             for rank in RANKERS}
+    learned_modes = [m for m in modes if m[2] == "light_domains" and m[3] == rules[m[1]][3]]
+    measure(learned_modes, "Validation 2/2 (learned)")
+
     selected, report = [], {}
     for rank in RANKERS:
-        plain = next(m for m in modes if m[0] == f"{rank}_off")
-        rule = min((m for m in modes if m[1] == rank and m[2] == "full"), key=cost)
-        candidates = [m for m in modes if m[1] == rank and m[2] == "light_domains" and m[3] == rule[3]
-                      and any(r["checks"] for r in grouped[m[0]])]
+        plain = next(m for m in controls if m[0] == f"{rank}_off")
+        rule = rules[rank]
+        candidates = [m for m in learned_modes if m[1] == rank and any(r["checks"] for r in grouped[m[0]])]
         learned = min(candidates, key=cost, default=None)
         control = (f"{rank}_rule", *rule[1:])
         model = (f"{rank}_learned", rank, "light_domains", rule[3], False)
@@ -201,7 +220,7 @@ def calibrate(benchmark, labels, cases, db):
                             fallback=None if learned else "no_fitted_policy_fired_on_validation",
                             train_positives=sum(r["useful"] for r in labels if r["ranker"] == rank and r["delay"] == rule[3]))
     return dict(modes=selected, gates=gates, thresholds=thresholds, selected=report,
-                validation={mode[0]: cost(mode) for mode in modes})
+                validation={mode[0]: cost(mode) for mode in (*controls, *learned_modes)})
 
 
 def main():

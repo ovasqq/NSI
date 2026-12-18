@@ -13,8 +13,12 @@ def test_calibration_compares_learned_to_the_selected_delay():
         for rank in ("dfs", "neugn") for delay in (0, 16) for i in (0, 1)
     ]
 
-    def evaluate(cases, modes, gates, thresholds, seconds, repeats, split, db):
+    passes = []
+
+    def evaluate(cases, modes, gates, thresholds, seconds, repeats, split, db, *, mode_order, progress):
         assert split == "validation"
+        assert set(modes) <= set(mode_order)
+        passes.append(modes)
         return [
             dict(mode=name, outcome="sat", solved=True, deadline=seconds,
                  seconds=.3 if delay == 16 else .6, checks=int(policy != "skip"))
@@ -25,6 +29,10 @@ def test_calibration_compares_learned_to_the_selected_delay():
                             evaluate=evaluate)
     report = calibrate(bench, labels, [], None)
     assert Counter(mode[2] for mode in report["modes"]) == {"skip": 2, "full": 2, "light_domains": 2}
+    assert len(passes) == 2
+    assert {mode[2] for mode in passes[0]} == {"full", "skip"}
+    assert {(mode[2], mode[3]) for mode in passes[1]} == {("light_domains", 16)}
+    assert len(report["validation"]) == sum(map(len, passes))
     for rank in ("dfs", "neugn"):
         assert report["selected"][rank]["rule"] == f"{rank}_rule16"
         assert report["selected"][rank]["learned"].startswith(f"{rank}_16_")
