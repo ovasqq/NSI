@@ -24,11 +24,13 @@ def pack_states(states, size, graph_size):
     return domains, edges, active
 
 
-def propagate(graph, domains, query_edges, active):
+def propagate(graph, domains, query_edges, active, max_rounds=None):
     """Apply arc revisions in parallel until each state fails or stabilizes."""
     batch, size, graph_size = domains.shape
     rejected = torch.zeros(batch, dtype=torch.bool, device=domains.device)
-    while True:
+    rounds = 0
+    while max_rounds is None or rounds < max_rounds:
+        rounds += 1
         columns = domains.reshape(batch * size, graph_size).T.contiguous().float()
         supports = torch.sparse.mm(graph, columns)
         unsupported = (supports.T.reshape(batch, size, graph_size) == 0).float()
@@ -38,6 +40,7 @@ def propagate(graph, domains, query_edges, active):
         if torch.equal(revised, domains):
             return revised, rejected
         domains = revised
+    return domains, rejected
 
 
 
