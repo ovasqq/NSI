@@ -112,6 +112,9 @@ class Benchmark:
             if (i + 1) % 20 == 0:
                 print(f"Training traces: {i + 1}/{len(cases)}", flush=True)
 
+    def trial(self, case, prepared, gates, thresholds, mode, config):
+        return timed(case, prepared, self.model, None, gates, thresholds, mode, config)
+
     def evaluate(self, cases, modes, gates, thresholds, seconds, repeats, split, db, *,
                  mode_order=None, progress=None):
         rows = []
@@ -135,7 +138,7 @@ class Benchmark:
                         continue
                     if prepared is None:
                         prepared = self.prepare(case)
-                    row = timed(case, prepared, self.model, None, gates, thresholds, mode, config)
+                    row = self.trial(case, prepared, gates, thresholds, mode, config)
                     if row["outcome"] == "sat" and not row["solved"]:
                         row["outcome"] = "timeout"
                     row.update(repeat=repeat, deadline=seconds, size=case.query.n, density=entry.density,

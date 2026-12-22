@@ -99,3 +99,16 @@ def test_arc_worker_uses_only_unassigned_edges(tmp_path):
     assert worker.check(pair, [[], [1]]) == 0
     assert worker.check(pair, [[0], [1]]) == 0
     assert worker.check(pair, [[0], [0]]) == 1
+
+
+def test_dual_policy_uses_local_check_without_discarding_valid_embeddings(binary, tmp_path):
+    q, g = tmp_path / 'query', tmp_path / 'target'
+    q.write_text('2\n1 1\n1 0\n')
+    g.write_text('3\n1 1\n2 0 2\n1 1\n')
+    full, local = tmp_path / 'full', tmp_path / 'local'
+    full.write_text('nsi-arc-gate-v1\n0 0 0 0 0 0 0\n')
+    local.write_text('nsi-arc-gate-v1\n100 0 0 0 0 0 0\n')
+    result = run(binary, q, g, '--check', 'arcs-cpu', '--delay', '0', '--policy', 'dual',
+                 '--model', str(full), '--local-model', str(local))
+    assert result['outcome'] == 'sat'
+    assert result['local_calls'] == 1 and result['local_cuts'] == 0

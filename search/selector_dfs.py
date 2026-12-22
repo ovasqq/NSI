@@ -18,6 +18,7 @@ class Frame:
     entry_step: int = 0
     entry_returns: int = 0
     active: bool = True
+    rank_context: tuple[float, ...] = ()
 
 
 @dataclass(slots=True)
@@ -31,11 +32,13 @@ class Probe:
     continuation: tuple[Frame, ...]
     parent_domains: Domains
     probe_delay: int
+    rank_context: tuple[float, ...] = ()
 
 
 def search(space, *, seconds, step_limit, delay=128, depths=(10, 24), policy=None, continuation=None,
            max_probes=32, keep_continuations=True, probe_delays=None, probe_filter=None,
-           reorder=None, prefix=None, fixed_order=False, rank_fixed_candidates=False):
+           reorder=None, prefix=None, fixed_order=False, rank_fixed_candidates=False,
+           rank_features=None):
     """A true policy verdict must prove UNSAT for the selected ancestor frame.
 
     A continuation begins at the current cursor, without repeating earlier work in its root frame.
@@ -66,9 +69,13 @@ def search(space, *, seconds, step_limit, delay=128, depths=(10, 24), policy=Non
                 candidates = sorted(domains[vertex])
         else:
             vertex, candidates = ordered_candidates(space, domains)
+        rank_context = ()
         if reorder is not None and len(candidates) > 1:
             candidates = reorder(depth, vertex, mapping, candidates)
-        frame = Frame(domains, vertex, candidates, incoming, entry_step=steps, entry_returns=returns)
+            if rank_features is not None:
+                rank_context = rank_features(depth)
+        frame = Frame(domains, vertex, candidates, incoming, entry_step=steps,
+                      entry_returns=returns, rank_context=rank_context)
         stack.append(frame)
         if pending and depths[0] <= depth <= depths[1] and len(domains) >= 2:
             for queue in pending.values():
@@ -133,7 +140,8 @@ def search(space, *, seconds, step_limit, delay=128, depths=(10, 24), policy=Non
                 probe = Probe(depth, steps, steps - ancestor.entry_step, returns - ancestor.entry_returns,
                               tuple(prefix), ancestor.domains,
                               tuple(replace(item) for item in stack[depth:]) if keep_continuations else (),
-                              stack[depth-1].domains if depth else ancestor.domains, d)
+                              stack[depth-1].domains if depth else ancestor.domains, d,
+                              ancestor.rank_context)
                 if policy(probe):
                     truncate(depth)
                 continue

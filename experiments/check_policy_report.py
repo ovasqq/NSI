@@ -31,7 +31,8 @@ def paired_report(rows, contrasts, *, bootstrap=2000, seed=714):
             counter_trials=sum("checks" in row for row in trials),
             **{k: sum(row.get(k, 0) for row in trials) for k in
                ("steps", "probes", "gate_calls", "checks", "cuts", "gate_seconds",
-                "decision_seconds", "check_seconds", "rank_calls", "rank_seconds")},
+                "decision_seconds", "check_seconds", "rank_calls", "rank_seconds",
+                "local_calls", "local_cuts", "full_calls", "full_cuts")},
         )
 
     pairs = {}

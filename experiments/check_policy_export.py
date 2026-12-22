@@ -48,6 +48,7 @@ def main():
         "graph", "cohort", "mode", "trials", "sat", "unsat", "timeout", "step_limit", "mean_capped_ms",
         "p95_capped_ms", "counter_trials", "steps", "probes", "gate_calls", "checks", "cuts",
         "gate_seconds", "decision_seconds", "check_seconds", "rank_calls", "rank_seconds",
+        "local_calls", "local_cuts", "full_calls", "full_cuts",
     ))
     write_csv(args.run / "paired.csv", pairs, (
         "graph", "cohort", "contrast", "queries", "matched_trials", "gained", "lost",

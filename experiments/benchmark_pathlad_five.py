@@ -79,13 +79,16 @@ class ArcWorker:
         return int(rejected.item())
 
 
-def native(args, pair, timeout, delay, policy, *, worker=None, model=None, samples=None, threshold=0.):
+def native(args, pair, timeout, delay, policy, *, worker=None, model=None, samples=None, threshold=0.,
+           check=None, local_model=None):
     command = [str(args.binary), '--query', str(args.data / pair['pattern']),
                '--target', str(args.data / pair['target']), '--seconds', str(timeout),
                '--delay', str(delay), '--policy', policy, '--arc-rounds', str(args.arc_rounds),
-               '--check', 'arcs-worker' if worker else 'arcs-cpu']
+               '--check', check or ('arcs-worker' if worker else 'arcs-cpu')]
     if model:
         command.extend(['--model', str(model), '--threshold-ms', str(threshold)])
+    if local_model:
+        command.extend(['--local-model', str(local_model)])
     grace = .25 if getattr(args, 'policy_matrix', False) else 0.
     if samples:
         command.extend(['--samples', str(samples)])
@@ -356,6 +359,53 @@ def calibrate(args, bank, out, progress, worker):
     return settings, model
 
 
+def calibrate_portfolio(args, bank, out, progress, model, delay):
+    path = out / 'portfolio_calibration.json'
+    labels = out / 'portfolio_training.jsonl'
+    local_model = out / 'local_model.txt'
+    if path.is_file() and local_model.is_file():
+        return json.loads(path.read_text())
+    if labels.is_file():
+        training = [json.loads(row) for row in labels.read_text().splitlines()]
+    else:
+        training = []
+        samples = out / 'local_collect.tmp'
+        for i, pair in enumerate(bank['train'], 1):
+            progress.require(args.train_seconds)
+            samples.unlink(missing_ok=True)
+            native(args, pair, args.train_seconds, delay, 'collect', samples=samples, check='local-cpu')
+            if samples.is_file():
+                training.extend({**json.loads(line), 'pair_id': pair['id']}
+                                for line in samples.read_bytes().splitlines(keepends=True) if line.endswith(b'\n'))
+            progress.update('portfolio_labels', i, len(bank['train']), log=i % 10 == 0 or i == len(bank['train']))
+        draft = labels.with_suffix('.tmp')
+        draft.write_text(''.join(json.dumps(row) + '\n' for row in training))
+        draft.replace(labels)
+        samples.unlink(missing_ok=True)
+    proofs = sum(row['proof'] for row in training)
+    if 0 < proofs < len(training):
+        fit_model(training, local_model, version='nsi-arc-gate-v1')
+    else:
+        local_model.write_text('nsi-arc-gate-v1\n-1000000000 0 0 0 0 0 0\n')
+    grid = []
+    thresholds = (-.5, 0., .1, .5)
+    for threshold in thresholds:
+        saved = solved = calls = 0
+        for pair in bank['validation']:
+            progress.require(args.screen_seconds)
+            row = native(args, pair, args.screen_seconds, delay, 'dual',
+                         model=model, local_model=local_model, threshold=threshold)
+            saved += cap(row, args.screen_seconds)
+            solved += row['outcome'] in SOLVED
+            calls += row.get('checks', 0)
+        grid.append(dict(threshold=threshold, seconds=saved, solved=solved, checks=calls))
+        progress.update('portfolio_validation', len(grid), len(thresholds))
+    best = min(grid, key=lambda row: (row['seconds'], -row['solved'], row['checks']))
+    result = dict(threshold=best['threshold'], local_labels=len(training), local_proofs=proofs, validation=grid)
+    atomic_json(path, result)
+    return result
+
+
 def evaluate(args, bank, worker, db, model, calibration, phase, timeout, repetitions, progress):
     modes = args.modes
     delay = calibration['delay']
@@ -394,10 +444,18 @@ def evaluate(args, bank, worker, db, model, calibration, phase, timeout, repetit
                         result['outcome'] = 'timeout'
                 else:
                     backend, policy = mode.split('_')
+                    threshold = calibration['thresholds'].get(backend, 0.)
+                    local_model = None
+                    if policy == 'dual':
+                        threshold = calibration['portfolio']['threshold']
+                        local_model = args.out / 'local_model.txt'
                     result = native(args, pair, timeout, delay, policy,
                                     worker=worker if backend == 'gpu' else None,
-                                    model=model if policy == 'learned' else None,
-                                    threshold=calibration['thresholds'].get(backend, 0.))
+                                    model=model if policy in ('learned', 'dual') else None,
+                                    threshold=threshold, local_model=local_model)
+                    if 'checks' in result:
+                        result['full_calls'] = result['checks'] - result.get('local_calls', 0)
+                        result['full_cuts'] = result['cuts'] - result.get('local_cuts', 0)
                     if result['outcome'] == 'sat' and 'steps' in result:
                         result['fms'] = result['steps']
                     if 'checks' in result:
@@ -460,6 +518,9 @@ def report(args, bank, db):
     if args.policy_matrix:
         contrasts = [(arm, 'cpu_base') for arm in args.modes if arm != 'cpu_base']
         contrasts.extend((f'{backend}_learned', f'{backend}_heuristic') for backend in ('cpu', 'gpu'))
+        if args.action_portfolio:
+            contrasts.extend([('cpu_dual', 'cpu_portfolio'), ('cpu_dual', 'cpu_learned'),
+                              ('cpu_portfolio', 'cpu_heuristic')])
         paired = {}
         for (phase, group), rows in paired_rows.items():
             full_bank = group == 'all' and phase == 'screen' and args.screen_per_family == 0
@@ -486,8 +547,14 @@ def main():
     parser.add_argument('--seed', type=int, default=70191)
     parser.add_argument('--policy-matrix', action='store_true',
                         help='Add the no-check control, validation calibration, and paired reports')
+    parser.add_argument('--action-portfolio', action='store_true',
+                        help='Add CPU rule and learned choice of local or full arc propagation')
     args = parser.parse_args()
+    if args.action_portfolio and not args.policy_matrix:
+        parser.error('--action-portfolio requires --policy-matrix')
     args.modes = (*MODES, 'cpu_base') if args.policy_matrix else MODES
+    if args.action_portfolio:
+        args.modes = (*args.modes, 'cpu_portfolio', 'cpu_dual')
     if args.budget_seconds is not None and (not isfinite(args.budget_seconds) or args.budget_seconds <= 0):
         parser.error('Run budget must be positive and finite')
     if any(not isfinite(v) or v <= 0 for v in (args.screen_seconds, args.long_seconds, args.train_seconds)):
@@ -514,6 +581,8 @@ def main():
         settings[key+'_sha256'] = hashlib.sha256(getattr(args, key).read_bytes()).hexdigest()
     # Store a list so manifests round-trip through JSON when resuming.
     settings['modes'] = list(args.modes)
+    if not args.action_portfolio:
+        del settings['action_portfolio']
     if not args.policy_matrix:
         del settings['modes'], settings['policy_matrix']
     settings['torch'] = torch.__version__
@@ -535,6 +604,8 @@ def main():
         try:
             calibration, model = calibrate(args, bank, args.out, progress, worker)
             calibration.setdefault('thresholds', {})
+            if args.action_portfolio:
+                calibration['portfolio'] = calibrate_portfolio(args, bank, args.out, progress, model, calibration['delay'])
             evaluate(args, bank, worker, db, model, calibration, 'screen', args.screen_seconds,
                      args.screen_repeats, progress)
             evaluate(args, bank, worker, db, model, calibration, 'long', args.long_seconds,

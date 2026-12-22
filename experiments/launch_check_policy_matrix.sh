@@ -8,6 +8,7 @@ runs=${RUNS:-/raid/ovasqq/neugn-runs}
 raw=${RAW_DIR:-"$base/data/raw"}
 device=${DEVICE:-cuda:0}
 gpu=${GPU:-0}
+graph_selector=${GRAPH_SELECTOR_RUN:-0}
 stages=("$@")
 if (( ${#stages[@]} == 0 )); then
     stages=(wikics dblp classic)
@@ -31,6 +32,10 @@ for stage in "${stages[@]}"; do
         dblp)
             if [[ -z "$dblp_checkpoint" && -f "$out/dblp-checkpoint.txt" ]]; then
                 dblp_checkpoint=$(<"$out/dblp-checkpoint.txt")
+            fi
+            if [[ -z "$dblp_checkpoint" && "$graph_selector" == 1 &&
+                  -f "${PRIOR_RUN:?}/dblp-checkpoint.txt" ]]; then
+                dblp_checkpoint=$(<"$PRIOR_RUN/dblp-checkpoint.txt")
             fi
             if [[ -z "$dblp_checkpoint" ]]; then
                 for candidate in "$runs"/dblp_paper_to_1000_*/model.pt; do
@@ -97,21 +102,45 @@ for stage in "${stages[@]}"; do
                     [[ ! -f "$bank" ]] || exclusions+=(--exclude-bank "$bank")
                 done
             fi
-            "$python" -m experiments.benchmark_check_policy_matrix \
+            module=experiments.benchmark_check_policy_matrix
+            train_queries=${TRAIN_QUERIES:-24}
+            validation_queries=${VALIDATION_QUERIES:-16}
+            test_queries=${TEST_QUERIES:-60}
+            validation_options=(--validation-repeats "${VALIDATION_REPEATS:-2}")
+            if [[ "$graph_selector" == 1 ]]; then
+                module=experiments.benchmark_graph_check_selector
+                train_queries=${TRAIN_QUERIES:-80}
+                validation_queries=${VALIDATION_QUERIES:-20}
+                if [[ "$stage" == wikics ]]; then
+                    test_queries=${TEST_QUERIES:-30}
+                fi
+                validation_options=()
+                for split in train validation test; do
+                    old_bank="$PRIOR_RUN/$stage/$split.json"
+                    if [[ -f "$old_bank" ]]; then
+                        exclusions+=(--exclude-bank "$old_bank")
+                    fi
+                done
+            fi
+            "$python" -m "$module" \
                 --graph "$graph" --checkpoint "$(realpath "$checkpoint")" --raw-dir "$raw" \
                 --out "$out/$stage" --device "$device" \
-                --train-queries "${TRAIN_QUERIES:-24}" --validation-queries "${VALIDATION_QUERIES:-16}" \
-                --test-queries "${TEST_QUERIES:-60}" --seconds "${LABELED_SECONDS:-2}" \
-                --repeats "${TEST_REPEATS:-3}" --validation-repeats "${VALIDATION_REPEATS:-2}" \
+                --train-queries "$train_queries" --validation-queries "$validation_queries" \
+                --test-queries "$test_queries" --seconds "${LABELED_SECONDS:-2}" \
+                --repeats "${TEST_REPEATS:-3}" "${validation_options[@]}" \
                 "${exclusions[@]}" 2>&1 | tee -a "$out/$stage.log"
             ;;
         classic)
+            classic_options=(--policy-matrix)
+            if [[ "$graph_selector" == 1 ]]; then
+                classic_options+=(--action-portfolio)
+            fi
             PROFILE=full PYTHON="$python" RUNS="$runs" DEVICE="$device" GPU="$gpu" \
                 OUT="$out/classic" SCREEN_PER_FAMILY="${SCREEN_PER_FAMILY:-32}" \
                 SCREEN_SECONDS="${SCREEN_SECONDS:-1}" SCREEN_REPEATS="${SCREEN_REPEATS:-3}" \
                 LONG_PER_FAMILY="${LONG_PER_FAMILY:-4}" LONG_SECONDS="${LONG_SECONDS:-20}" \
                 LONG_REPEATS="${LONG_REPEATS:-2}" TRAIN_SECONDS="${CLASSIC_TRAIN_SECONDS:-1}" \
-                bash experiments/launch_pathlad_five.sh --policy-matrix 2>&1 | tee -a "$out/classic.log"
+                bash experiments/launch_pathlad_five.sh "${classic_options[@]}" 2>&1 | tee -a "$out/classic.log"
             ;;
     esac
     printf 'Finished %s at %s\n' "$stage" "$(date -Is)" | tee -a "$out/run.log"

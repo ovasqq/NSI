@@ -127,7 +127,7 @@ if [[ "$profile" == full || ${#budget_args[@]} -gt 0 ]]; then
 fi
 
 reports=()
-for name in manifest.json bank.json model.txt calibration.json training.jsonl summary.json paired.json records.jsonl \
+for name in manifest.json bank.json model.txt calibration.json training.jsonl portfolio_training.jsonl portfolio_calibration.json local_model.txt summary.json paired.json records.jsonl \
             runs.sqlite progress.json git-commit.txt gpu-at-start.txt run.log; do
     if [[ -f "$out/$name" ]]; then
         reports+=("$name")

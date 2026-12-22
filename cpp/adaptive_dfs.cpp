@@ -165,11 +165,11 @@ struct Frame {
 };
 
 enum class Outcome { sat, unsat, timeout, step_limit };
-enum class Policy { base, heuristic, learned, collect };
-enum class Check { hall, arcs_cpu, arcs_worker };
+enum class Policy { base, heuristic, learned, collect, portfolio, dual };
+enum class Check { hall, arcs_cpu, arcs_worker, local_cpu };
 
 struct Options {
-    std::string query, target, model, samples;
+    std::string query, target, model, samples, local_model;
     std::string format = "lad";
     Policy policy = Policy::base;
     Check check = Check::hall;
@@ -187,6 +187,7 @@ struct Options {
 struct Result {
     Outcome outcome = Outcome::unsat;
     Count steps = 0, probes = 0, checks = 0, cuts = 0, matching_aborts = 0;
+    Count local_calls = 0, local_cuts = 0;
     double check_seconds = 0, decision_seconds = 0;
     Vertices embedding;
 };
@@ -199,13 +200,13 @@ struct LinearModel {
     double bias = 0;
     Features weights{};
 
-    explicit LinearModel(const Options& options) {
-        if (options.policy != Policy::learned) return;
-        std::ifstream input(options.model);
+    explicit LinearModel(const std::string& path, Check check) {
+        if (path.empty()) return;
+        std::ifstream input(path);
         std::string version;
-        const auto* expected = options.check == Check::hall ? "nsi-hall-gate-v1" : "nsi-arc-gate-v1";
+        const auto* expected = check == Check::hall ? "nsi-hall-gate-v1" : "nsi-arc-gate-v1";
         if (!(input >> version >> bias) || version != expected || !std::isfinite(bias)) {
-            throw std::runtime_error("Invalid model " + options.model);
+            throw std::runtime_error("Invalid model " + path);
         }
         for (double& value : weights) {
             if (!(input >> value) || !std::isfinite(value)) throw std::runtime_error("Invalid model weight");
@@ -221,7 +222,9 @@ struct LinearModel {
 class Search {
 public:
     Search(const Graph& query, const Graph& target, const Options& options)
-        : query(query), target(target), options(options), model(options) {
+        : query(query), target(target), options(options),
+          model(options.policy == Policy::learned || options.policy == Policy::dual ? options.model : "", options.check),
+          local_model(options.policy == Policy::dual ? options.local_model : "", Check::local_cpu) {
         if (options.policy == Policy::collect) {
             samples.open(options.samples);
             if (!samples) throw std::runtime_error("Cannot open samples file");
@@ -243,7 +246,7 @@ private:
     const Graph& query;
     const Graph& target;
     const Options& options;
-    LinearModel model;
+    LinearModel model, local_model;
     std::ofstream samples;
 
     Frame make_frame(Domains domains, int incoming, Count steps, Count returns) const {
@@ -386,6 +389,37 @@ private:
         return Verdict::covered;
     }
 
+    Verdict local_cpu(const Frame& frame, Clock::time_point deadline) const {
+        Domains domains = frame.domains;
+        Vertices order;
+        for (int u = 0; u < static_cast<int>(domains.size()); ++u) {
+            if (domains[u]) order.push_back(u);
+        }
+        auto narrow = [&](int a, int b) {
+            return std::tuple{frame.domains[a]->size(), a} < std::tuple{frame.domains[b]->size(), b};
+        };
+        auto count = std::min<std::size_t>(4, order.size());
+        std::partial_sort(order.begin(), order.begin() + count, order.end(), narrow);
+        for (std::size_t i = 0; i < count; ++i) {
+            int u = order[i];
+            int v = -1;
+            for (int w : query.adj[u]) {
+                if (domains[w] && w != u && (v < 0 || narrow(w, v))) v = w;
+            }
+            if (v < 0) continue;
+            Vertices kept;
+            for (int image : *domains[u]) {
+                if (Clock::now() >= deadline) return Verdict::unknown;
+                if (intersects(*domains[v], target.adj[image])) kept.push_back(image);
+            }
+            if (kept.empty()) return Verdict::contradiction;
+            if (kept.size() != domains[u]->size()) {
+                domains[u] = std::make_shared<const Vertices>(std::move(kept));
+            }
+        }
+        return Verdict::covered;
+    }
+
     Verdict arcs_worker(const Frame& frame) const {
         // The supervisor owns the process deadline and the persistent device context.
         std::cout << "arc [";
@@ -477,12 +511,30 @@ private:
                 ++result.probes;
                 Features values{};
                 if (options.policy != Policy::heuristic) values = features(frame, result.steps, returns, depth);
-                bool check = options.policy != Policy::learned || model.gain(values) > options.threshold_ms;
+                Check action = options.check;
+                bool check = true;
+                if (options.policy == Policy::learned || options.policy == Policy::dual) {
+                    double gain = model.gain(values);
+                    if (options.policy == Policy::dual) {
+                        double local = local_model.gain(values);
+                        if (local > gain) {
+                            gain = local;
+                            action = Check::local_cpu;
+                        }
+                    }
+                    check = gain > options.threshold_ms;
+                } else if (options.policy == Policy::portfolio &&
+                           std::any_of(frame.domains.begin(), frame.domains.end(), [](const Domain& domain) {
+                               return domain && domain->size() <= 4;
+                           })) {
+                    action = Check::local_cpu;
+                }
                 result.decision_seconds += seconds_since(start);
                 if (check) {
                     start = Clock::now();
                     Verdict verdict = Verdict::unknown;
-                    switch (options.check) {
+                    switch (action) {
+                    case Check::local_cpu: verdict = local_cpu(frame, deadline); break;
                     case Check::hall: verdict = hall(frame, deadline); break;
                     case Check::arcs_cpu: verdict = arcs_cpu(frame, deadline); break;
                     case Check::arcs_worker: verdict = arcs_worker(frame); break;
@@ -490,6 +542,10 @@ private:
                     const double cost = seconds_since(start);
                     result.check_seconds += cost;
                     ++result.checks;
+                    if (action == Check::local_cpu) {
+                        ++result.local_calls;
+                        result.local_cuts += verdict == Verdict::contradiction;
+                    }
                     if (verdict == Verdict::unknown) ++result.matching_aborts;
                     if (options.policy == Policy::collect) record(frame, values, verdict, cost, deadline);
                     else if (verdict == Verdict::contradiction) {
@@ -546,6 +602,7 @@ Options parse(int argc, char** argv) {
         else if (key == "--target") options.target = value;
         else if (key == "--format") options.format = value;
         else if (key == "--model") options.model = value;
+        else if (key == "--local-model") options.local_model = value;
         else if (key == "--samples") options.samples = value;
         else if (key == "--seconds") options.seconds = number(value);
         else if (key == "--steps") options.steps = integer(value);
@@ -560,6 +617,7 @@ Options parse(int argc, char** argv) {
             if (value == "hall") options.check = Check::hall;
             else if (value == "arcs-cpu") options.check = Check::arcs_cpu;
             else if (value == "arcs-worker") options.check = Check::arcs_worker;
+            else if (value == "local-cpu") options.check = Check::local_cpu;
             else throw std::runtime_error("Unknown check " + value);
         }
         else if (key == "--policy") {
@@ -567,6 +625,8 @@ Options parse(int argc, char** argv) {
             else if (value == "heuristic") options.policy = Policy::heuristic;
             else if (value == "learned") options.policy = Policy::learned;
             else if (value == "collect") options.policy = Policy::collect;
+            else if (value == "portfolio") options.policy = Policy::portfolio;
+            else if (value == "dual") options.policy = Policy::dual;
             else throw std::runtime_error("Unknown policy " + value);
         } else throw std::runtime_error("Unknown option " + key);
     }
@@ -574,7 +634,10 @@ Options parse(int argc, char** argv) {
     if (options.format != "lad" && options.format != "edges") throw std::runtime_error("Use lad or edges format");
     if (options.arc_rounds == 0) throw std::runtime_error("Arc rounds must be positive");
     if (options.seconds <= 0 || options.replay_seconds <= 0) throw std::runtime_error("Time limits must be positive");
-    if (options.policy == Policy::learned && options.model.empty()) throw std::runtime_error("Provide --model");
+    if ((options.policy == Policy::learned || options.policy == Policy::dual) && options.model.empty())
+        throw std::runtime_error("Provide --model");
+    if (options.policy == Policy::dual && options.local_model.empty())
+        throw std::runtime_error("Provide --local-model");
     if (options.policy == Policy::collect && options.samples.empty()) throw std::runtime_error("Provide --samples");
     return options;
 }
@@ -618,6 +681,7 @@ int main(int argc, char** argv) {
                   << "\",\"seconds\":" << seconds_since(start) << ",\"steps\":" << result.steps
                   << ",\"probes\":" << result.probes << ",\"checks\":" << result.checks
                   << ",\"cuts\":" << result.cuts << ",\"matching_aborts\":" << result.matching_aborts
+                  << ",\"local_calls\":" << result.local_calls << ",\"local_cuts\":" << result.local_cuts
                   << ",\"check_seconds\":" << result.check_seconds
                   << ",\"decision_seconds\":" << result.decision_seconds << ",\"embedding\":";
         if (result.embedding.empty()) std::cout << "null";
