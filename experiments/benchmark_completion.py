@@ -108,11 +108,14 @@ def teach(space, probe, args):
     return trace, stats
 
 
-def trace_loss(model, target, query, trace):
+def trace_loss(model, target, query, trace, *, image_embeddings=None):
     mapping, widths, decisions = trace
     ids = sorted({v for v in mapping if v >= 0} | {v for row in decisions for v in row[4]})
     index = {v: i for i, v in enumerate(ids)}
-    images = model.encode_images(target, torch.tensor(ids, device=query.labels.device))
+    if image_embeddings is None:
+        images = model.encode_images(target, torch.tensor(ids, device=query.labels.device))
+    else:
+        images = image_embeddings[ids]
     nodes, initial = model.encode_query(query, mapping, widths, images[[index[v] for v in mapping if v >= 0]])
     states, losses = [], []
     for parent, previous, vertex, width, candidates, positives in decisions:
@@ -128,12 +131,12 @@ def trace_loss(model, target, query, trace):
     return torch.stack(losses).mean()
 
 
-def training_traces(index, args):
-    path = args.out / 'teacher.pt'
+def teacher_traces(index, args, split):
+    path = args.out / ('teacher.pt' if split == 'train' else 'validation-teacher.pt')
     if path.exists():
         payload = torch.load(path, weights_only=True)
     else:
-        cases, _ = load_bank(args.out / 'train.json')
+        cases, _ = load_bank(args.out / f'{split}.json')
         traces, rows = [], []
         for i, case in enumerate(cases, 1):
             space = make_space(index, case.query)
@@ -143,15 +146,16 @@ def training_traces(index, args):
                 if any(len(row[4]) > len(row[5]) for row in trace[2]):
                     traces.append((case.key, trace))
             if i % 10 == 0 or i == len(cases):
-                print(f'Teacher {i}/{len(cases)} queries, {len(traces)} training traces', flush=True)
+                print(f'Teacher {split} {i}/{len(cases)} queries, {len(traces)} informative traces', flush=True)
         payload = dict(traces=traces, rows=rows)
         torch.save(payload, path.with_suffix('.tmp'))
         path.with_suffix('.tmp').replace(path)
-    traces, rows = payload['traces'], payload['rows']
-    write_json(args.out / 'teacher-summary.json', dict(
-        states=len(rows), with_witness=sum(bool(row['witnesses']) for row in rows),
-        first_step_covered=sum(row['first_coverage'] for row in rows),
-        full_path_covered=sum(bool(row['covered_witnesses']) for row in rows), informative_traces=len(traces)))
+    if split == 'train':
+        traces, rows = payload['traces'], payload['rows']
+        write_json(args.out / 'teacher-summary.json', dict(
+            states=len(rows), with_witness=sum(bool(row['witnesses']) for row in rows),
+            first_step_covered=sum(row['first_coverage'] for row in rows),
+            full_path_covered=sum(bool(row['covered_witnesses']) for row in rows), informative_traces=len(traces)))
     return payload
 
 
@@ -211,17 +215,27 @@ def fit(index, target, model, args):
     if checkpoint.exists() and report.exists():
         model.load_state_dict(torch.load(checkpoint, weights_only=True, map_location=args.device))
         return
-    traces = training_traces(index, args)['traces']
+    traces = teacher_traces(index, args, 'train')['traces']
     if not traces:
         raise ValueError('No informative training traces. Increase teacher budget or shortlist size.')
     cases, _ = load_bank(args.out / 'train.json')
     queries = {c.key: QueryGraph(make_space(index, c.query), args.device) for c in cases}
     cases, _ = load_bank(args.out / 'validation.json')
     validation = [(case.key, make_space(index, case.query)) for case in cases]
+    validation_traces, validation_queries = [], {}
+    if args.loss_patience:
+        validation_traces = teacher_traces(index, args, 'validation')['traces']
+        if not validation_traces:
+            raise ValueError('No informative validation traces for early stopping. Increase --teacher-seconds.')
+        validation_queries = {key: QueryGraph(space, args.device) for key, space in validation}
+        print(f'Watching validation loss on {len(validation_traces)} fixed traces', flush=True)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr)
     rng = Random(args.seed)
     history = []
     best = None
+    loss_reference = float('inf')
+    stale_epochs = 0
+    stop_reason = 'epoch_limit'
     for epoch in range(1, args.epochs + 1):
         model.train()
         losses = []
@@ -235,13 +249,27 @@ def fit(index, target, model, args):
             losses.append(loss.item())
         model.eval()
         images = image_cache(model, target)
+        validation_loss = None
+        if validation_traces:
+            with torch.inference_mode():
+                validation_loss = torch.stack([
+                    trace_loss(model, target, validation_queries[key], trace, image_embeddings=images)
+                    for key, trace in validation_traces
+                ]).mean().item()
+            if not isfinite(validation_loss):
+                raise ValueError(f'Non-finite validation loss at epoch {epoch}')
+            if loss_reference - validation_loss > args.loss_min_delta:
+                loss_reference = validation_loss
+                stale_epochs = 0
+            else:
+                stale_epochs += 1
         runs = [run_case(space, 'learned', args, model, images, width=args.validation_width)
                 for _, space in validation]
         solved = sum(row['outcome'] == 'sat' for row in runs)
         hits = sum(row['hits'] for row in runs)
         charged = sum(row['seconds'] if row['outcome'] == 'sat' else args.seconds for row in runs)
         score = (-hits, -solved, charged)
-        entry = dict(epoch=epoch, loss=sum(losses) / len(losses), queries=len(runs),
+        entry = dict(epoch=epoch, loss=sum(losses) / len(losses), validation_loss=validation_loss, queries=len(runs),
                      solved=solved, hits=hits, mean_capped_ms=1000 * charged / len(runs))
         history.append(entry)
         print(json.dumps(entry), flush=True)
@@ -249,7 +277,12 @@ def fit(index, target, model, args):
             best = score, epoch
             torch.save(model.state_dict(), checkpoint.with_suffix('.tmp'))
             checkpoint.with_suffix('.tmp').replace(checkpoint)
-    write_json(report, dict(best_epoch=best[1], epochs=history))
+        if args.loss_patience and stale_epochs >= args.loss_patience:
+            stop_reason = 'validation_loss_plateau'
+            print(f'Stopped at epoch {epoch}: validation loss plateau', flush=True)
+            break
+    write_json(report, dict(best_epoch=best[1], epochs=history, stop_reason=stop_reason,
+                            validation_traces=len(validation_traces)))
     model.load_state_dict(torch.load(checkpoint, weights_only=True, map_location=args.device))
 
 
@@ -307,6 +340,10 @@ def main():
     parser.add_argument('--beams', type=int, nargs='+', default=[1, 4, 8])
     parser.add_argument('--depths', type=int, nargs='+', default=[4, 8, 12])
     parser.add_argument('--exclude-bank', type=Path, action='append', default=[])
+    parser.add_argument('--loss-patience', type=int, default=0,
+                        help='Stop after this many epochs without sufficient validation loss improvement (0 disables)')
+    parser.add_argument('--loss-min-delta', type=float, default=.001,
+                        help='Required absolute improvement in validation loss')
     defaults = dict(seed=27423, train_queries=32, validation_queries=8, test_queries=24, repeats=2,
                     epochs=8, shortlist=128, attempts=3, validation_width=4,
                     steps=100000, teacher_solutions=4, width=128, fanout=12, seconds=2.,
@@ -317,7 +354,8 @@ def main():
     args.sizes = args.sizes or list(SIZES[args.graph])
     if (not 0 <= min(args.depths) <= max(args.depths) < min(args.sizes) - 1
             or any(not isfinite(v) or v <= 0 for k, v in vars(args).items() if isinstance(v, (int, float))
-                   and k != 'seed')
+                   and k not in ('seed', 'loss_patience', 'loss_min_delta'))
+            or args.loss_patience < 0 or not isfinite(args.loss_min_delta) or args.loss_min_delta < 0
             or min(args.beams) <= 0 or len(set(args.beams)) != len(args.beams)
             or min(args.sizes) < 3 or len(set(args.sizes)) != len(args.sizes) or args.seed < 0):
         parser.error('Invalid sizes, beam widths, depths, counts or limits')

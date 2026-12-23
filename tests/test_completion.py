@@ -45,6 +45,8 @@ def test_teacher_pointer_and_exact_verification():
     assert torch.isfinite(loss) and model.target_layers[0].weight.grad.abs().sum() > 0
     images = image_cache(model.eval(), target)
     assert torch.allclose(images[[4, 0]], model.encode_images(target, torch.tensor([4, 0])), atol=1e-6)
+    cached_loss = trace_loss(model, target, QueryGraph(space, 'cpu'), trace, image_embeddings=images)
+    torch.testing.assert_close(cached_loss, loss)
     for learned in (None, model):
         witness = propose(space, probe.mapping, probe.domains, inf, 5, 5, learned, images)
         assert verify_completion(space, probe.mapping, probe.domains, witness)
