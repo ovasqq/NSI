@@ -38,22 +38,25 @@ class Probe:
 def search(space, *, seconds, step_limit, delay=128, depths=(10, 24), policy=None, continuation=None,
            max_probes=32, keep_continuations=True, probe_delays=None, probe_filter=None,
            reorder=None, prefix=None, fixed_order=False, rank_fixed_candidates=False,
-           rank_features=None):
+           rank_features=None, completion=None, probe_at=None):
     """A true policy verdict must prove UNSAT for the selected ancestor frame.
 
     A continuation begins at the current cursor, without repeating earlier work in its root frame.
     Domains and candidate orders are immutable while a frame is active.
     A probe_filter can sample eligible frames before taking their snapshots.
+    probe_at can restrict requests to particular depths within the interval.
     With fixed_order, frames follow space.order. Candidate IDs set the default
     order; rank_fixed_candidates uses the dynamic support heuristic for those frames.
     """
     started = perf_counter()
     deadline = started + seconds
+    if completion is not None and (policy is not None or continuation is not None):
+        raise ValueError('completion proposals require a fresh search without a proof policy')
     pruner = ResidualPruner(space, 'forward')
     stack = []
     delays = probe_delays or (delay,)
     remaining = {d: max_probes//len(delays) + (i < max_probes % len(delays)) for i, d in enumerate(delays)}
-    pending = {d: deque() for d in delays if remaining[d]} if policy is not None else {}
+    pending = {d: deque() for d in delays if remaining[d]} if policy is not None or completion is not None else {}
     mapping = list(prefix) if prefix is not None else [-1] * space.q.n
     steps = returns = calls = 0
     outcome = 'unsat'
@@ -77,7 +80,8 @@ def search(space, *, seconds, step_limit, delay=128, depths=(10, 24), policy=Non
         frame = Frame(domains, vertex, candidates, incoming, entry_step=steps,
                       entry_returns=returns, rank_context=rank_context)
         stack.append(frame)
-        if pending and depths[0] <= depth <= depths[1] and len(domains) >= 2:
+        if (pending and depths[0] <= depth <= depths[1] and len(domains) >= 2
+                and (probe_at is None or depth in probe_at)):
             for queue in pending.values():
                 queue.append((depth, frame))
 
@@ -142,7 +146,17 @@ def search(space, *, seconds, step_limit, delay=128, depths=(10, 24), policy=Non
                               tuple(replace(item) for item in stack[depth:]) if keep_continuations else (),
                               stack[depth-1].domains if depth else ancestor.domains, d,
                               ancestor.rank_context)
-                if policy(probe):
+                if completion is not None:
+                    witness = completion(probe, deadline)
+                    if witness is not None:
+                        from search.completion import verify_completion
+
+                        if not verify_completion(space, probe.mapping, probe.domains, witness):
+                            raise AssertionError('completion hook returned an invalid embedding')
+                        if perf_counter() < deadline:
+                            outcome, embedding = 'sat', witness
+                            break
+                elif policy(probe):
                     truncate(depth)
                 continue
         image = frame.candidates[frame.cursor]

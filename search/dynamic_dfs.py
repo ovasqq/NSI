@@ -1,12 +1,13 @@
 """Dynamic minimum-domain DFS with optional exact pruning and profiling."""
 
 from collections import Counter
+from heapq import nsmallest
 from time import perf_counter
 
 from search.pruning import ResidualPruner
 
 
-def ordered_candidates(space, domains, *, vertex=None):
+def ordered_candidates(space, domains, *, vertex=None, limit=None):
     if vertex is None:
         vertex = min(domains, key=lambda u: (
             len(domains[u]), -len(space.q.adj_set[u] & domains.keys()), u))
@@ -17,21 +18,28 @@ def ordered_candidates(space, domains, *, vertex=None):
             supports = [len(domains[u] & space.g.adj_set[image]) for u in neighbors]
             return (-min(supports), -sum(supports), image)
 
+        if limit is not None and len(candidates) > limit:
+            return vertex, nsmallest(limit, candidates, key=priority)
         candidates.sort(key=priority)
     else:
+        if limit is not None and len(candidates) > limit:
+            return vertex, nsmallest(limit, candidates)
         candidates.sort()
     return vertex, candidates
 
 
 def dynamic_search(space, args, propagate, *, count_matches=False, first_match_seconds=None,
                    policy=None, observe=None, profile=False, rank_events=None,
-                   initial_domains=None):
+                   initial_domains=None, prefix=None, on_embedding=None):
     """Search a query or replay its nonempty residual domains.
 
-    A replay reports the outcome and cost only, since the assigned images are absent.
+    Supply the assigned prefix to recover full embeddings from a residual replay.
+    An embedding callback may stop enumeration by returning true.
     """
     if initial_domains is not None and not initial_domains:
         raise ValueError('a replay must have at least one unassigned vertex')
+    if on_embedding is not None and (not count_matches or (initial_domains is not None and prefix is None)):
+        raise ValueError('embedding callbacks require enumeration with a full prefix')
     started = perf_counter()
     deadline = None if args.seconds is None else started + args.seconds
     first_deadline = None if first_match_seconds is None else started + first_match_seconds
@@ -40,7 +48,7 @@ def dynamic_search(space, args, propagate, *, count_matches=False, first_match_s
     matches = 0
     first_match_step = None
     first_match_seconds = None
-    mapping = [-1] * space.q.n
+    mapping = list(prefix) if prefix is not None else [-1] * space.q.n
     outcome = "unsat"
     stats = Counter()
 
@@ -72,6 +80,8 @@ def dynamic_search(space, args, propagate, *, count_matches=False, first_match_s
                     first_match_seconds = perf_counter() - started
                 if not count_matches:
                     outcome = "sat"
+                    return True
+                if on_embedding is not None and on_embedding(tuple(mapping)):
                     return True
                 continue
             if profile:
@@ -106,5 +116,5 @@ def dynamic_search(space, args, propagate, *, count_matches=False, first_match_s
     return dict(seconds=seconds, solved=matches > 0, outcome="sat" if matches else outcome,
                 timed_out=outcome == "timeout", steps=steps, num_matches=matches,
                 fms=first_match_step, first_match_seconds=first_match_seconds,
-                embedding=mapping if matches and not count_matches and initial_domains is None else None,
+                embedding=mapping if matches and not count_matches and (initial_domains is None or prefix is not None) else None,
                 **stats)
