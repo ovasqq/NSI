@@ -30,6 +30,7 @@
 
 ## WikiCS
 
+- [Модель ценности отображения и серверный протокол Dexter](experiments/wikics/state-value-dexter.md)
 - [CPU-пилот локального ремонта отображения с помощью Transformer](experiments/comparison/embedding-repair-cpu.md)
 - [Селекторы точных доказательств для фиксированного G](experiments/comparison/fragment-proof-selectors.md)
 - [Ночное сравнение архитектур на WikiCS](experiments/wikics/check-selector-architecture-comparison.md)

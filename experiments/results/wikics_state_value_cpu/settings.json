@@ -1,0 +1,109 @@
+{
+  "out": "/workspace/scratch/wikics-value-pilot",
+  "value_checkpoint": null,
+  "repair_checkpoint": "/workspace/NSI-repair-cpu/checkpoints/wikics/embedding_repair_cpu/repair.pt",
+  "neugn_checkpoint": "/workspace/NSI-repair-cpu/checkpoints/wikics/embedding_repair_cpu/neugn-cpu-epoch6.pt",
+  "device": "cpu",
+  "train_only": false,
+  "modes": [
+    "adaptive",
+    "adaptive-support",
+    "greedy-hint",
+    "block",
+    "transformer",
+    "neugn",
+    "value-heuristic",
+    "value-net"
+  ],
+  "sizes": [
+    32,
+    40,
+    48
+  ],
+  "seconds": 0.5,
+  "teacher_seconds": 0.4,
+  "repair_ms": 25.0,
+  "train": 28,
+  "edited_train": 6,
+  "validation": 8,
+  "edited_validation": 3,
+  "test": 12,
+  "edited": 8,
+  "added_edges": 6,
+  "seed": 41849,
+  "test_seed": 70193,
+  "width": 128,
+  "epochs": 12,
+  "batch": 64,
+  "pretrain_steps": 72,
+  "repeats": 2,
+  "steps": 30000,
+  "rounds": 3,
+  "teacher_rounds": 2,
+  "moves": 10,
+  "repair_steps": 900,
+  "scope_steps": 144,
+  "neugn_depth": 10,
+  "audit": 24,
+  "work_bins": [
+    0,
+    32,
+    48,
+    64,
+    96,
+    128,
+    256,
+    512,
+    1024
+  ],
+  "target_fingerprint": "adedbb718a3521fe968b1270caad13584784c6794a3e6c1db321f8a783b29f33",
+  "target_vertices": 11701,
+  "target_edges": 215603,
+  "python": "3.12.14",
+  "torch": "2.15.0+cpu",
+  "counts": {
+    "train": {
+      "32/walk": 28,
+      "32/edited": 6,
+      "40/walk": 28,
+      "40/edited": 6,
+      "48/walk": 28,
+      "48/edited": 6
+    },
+    "validation": {
+      "32/walk": 8,
+      "32/edited": 3,
+      "40/walk": 8,
+      "40/edited": 3,
+      "48/walk": 8,
+      "48/edited": 3
+    },
+    "test": {
+      "32/walk": 12,
+      "32/edited": 8,
+      "40/walk": 12,
+      "40/edited": 8,
+      "48/walk": 12,
+      "48/edited": 8
+    }
+  },
+  "value_checkpoint_sha256": "14896a83972f914f2d8c470c7e85b20d412f08c0f676bbc4f7748df87b4eb2e5",
+  "repair_checkpoint_sha256": "d8df6321d252f6328fa9e526401347d188db8b1c53d11f5a72c0702a6f7113ce",
+  "neugn": {
+    "config": {
+      "num_g": 11701,
+      "num_labels": 10,
+      "d": 64,
+      "layers": 2,
+      "heads": 4,
+      "ffn": 192,
+      "gcn_layers": 2,
+      "dropout": 0.1,
+      "max_len": 512,
+      "token_labels": false,
+      "use_gcn": true,
+      "input_variant": "paper"
+    },
+    "checkpoint_sha256": "1e3636a3452bb367fa0baff3e6182862af3717fcf4b003a831017945b9eccb56"
+  }
+}

@@ -51,23 +51,25 @@ def banks(graph, args):
         case_seed = args.test_seed if split == "test" and args.test_seed is not None else args.seed
         for size in args.sizes:
             count = getattr(args, split)
+            edit_count = args.edited if split == "test" else getattr(args, "edited_" + split, 0)
             seed = case_seed * 100003 + split_id * 1009 + size
-            pool = generate_query_set(graph, size, "dense", count + args.edited + 16, seed, max_attempts=30000)
+            pool = generate_query_set(graph, size, "dense", count + max(args.edited, edit_count) + 16, seed,
+                                      max_attempts=30000)
             chosen = []
             for row in pool:
                 key = fingerprint(row.graph)
                 if key not in seen:
                     seen.add(key)
                     chosen.append(row)
-            if len(chosen) < count + (args.edited if split == "test" else 0):
+            if len(chosen) < count + edit_count:
                 raise ValueError(f"Insufficient queries for {split}/{size}")
             for query in chosen[:count]:
                 yield split, Case(query.graph, tuple(query.origin), fingerprint(query.graph), f"{size}/walk")
-            if split == "test":
+            if edit_count:
                 rng = Random(seed)
                 edits = 0
                 for query in chosen[count:]:
-                    if edits == args.edited:
+                    if edits == edit_count:
                         break
                     edges = set(query.graph.edges())
                     missing = [e for e in combinations(range(size), 2) if e not in edges]
@@ -80,7 +82,7 @@ def banks(graph, args):
                         seen.add(key)
                         yield split, Case(edited, (), key, f"{size}/edited")
                         edits += 1
-                if edits != args.edited:
+                if edits != edit_count:
                     raise ValueError(f"Insufficient distinct edited queries for size {size}")
 
 
@@ -208,7 +210,8 @@ def pack(rows, training=False):
         ids[i, :m], labels[i, :m], scalars[i, :m] = row["images"], row["labels"], row["scalars"]
         relations[i, :m+1, :m+1] = row["relations"]
         keep[i, :m+1] = True
-        stats[i, :count] = row["stats"]
+        if count:
+            stats[i, :count] = row["stats"]
         for j, scope in enumerate(row["groups"]):
             scopes[i, j, :len(scope)] = scope
         if training:
@@ -347,15 +350,19 @@ def attempt_repair(space, mode, deadline, args, learned):
     return mapping, not broken, stats
 
 
-def trial(space, index, mode, args, learned, neugn):
+def trial(space, index, mode, args, learned, neugn, value_policy=None):
     started = perf_counter()
     deadline = started + args.seconds
     repair_seconds = 0.
     stats, order = {}, None
     repair_solved = False
-    if mode in ("greedy-hint", "single", "block", "transformer", "transformer-rank"):
-        mapping, repair_solved, stats = attempt_repair(
-            space, mode, min(deadline, started + args.repair_ms / 1000), args, learned)
+    uses_value_moves = mode in ("value-heuristic", "value-net")
+    if uses_value_moves or mode in ("greedy-hint", "single", "block", "transformer", "transformer-rank"):
+        repair_deadline = min(deadline, started + args.repair_ms / 1000)
+        if uses_value_moves:
+            mapping, repair_solved, stats = value_policy.attempt(space, mode, repair_deadline, args)
+        else:
+            mapping, repair_solved, stats = attempt_repair(space, mode, repair_deadline, args, learned)
         repair_seconds = perf_counter() - started
         if repair_solved:
             result = dict(outcome="sat", embedding=mapping, steps=0, fms=0)
@@ -370,7 +377,8 @@ def trial(space, index, mode, args, learned, neugn):
             result = dict(outcome="timeout" if left <= 0 else "step_limit", embedding=None, steps=0, fms=None)
         else:
             limits = SimpleNamespace(seconds=left, budget=work)
-            result = bit_search(space, index, limits, backjump=True, degree_order=mode != "adaptive-support",
+            result = bit_search(space, index, limits, backjump=True,
+                                degree_order=not uses_value_moves and mode != "adaptive-support",
                                 reorder=order)
     elapsed = perf_counter() - started
     embedding = result.pop("embedding")
@@ -386,17 +394,17 @@ def trial(space, index, mode, args, learned, neugn):
                                   neugn_seconds=order.seconds if mode == "neugn" else 0.))
 
 
-def benchmark(cases, nlf, args, learned, neugn):
+def benchmark(cases, nlf, args, learned, neugn, value_policy=None):
     rng = Random(args.seed)
     indices = {mode: LabelBitsets(nlf.graph) for mode in args.modes}
-    for case in cases:
+    for query_number, case in enumerate(cases, 1):
         space = space_for(case, nlf)
         for repeat in range(args.repeats):
             modes = list(args.modes)
             rng.shuffle(modes)
             outcomes = set()
             for mode in modes:
-                result = trial(space, indices[mode], mode, args, learned, neugn)
+                result = trial(space, indices[mode], mode, args, learned, neugn, value_policy)
                 outcomes.add(result["outcome"])
                 if case.origin and result["outcome"] == "unsat":
                     raise AssertionError("The query origin is a known witness")
@@ -404,6 +412,8 @@ def benchmark(cases, nlf, args, learned, neugn):
                        | result)
             if {"sat", "unsat"} <= outcomes:
                 raise AssertionError("Exact solvers disagreed")
+        if getattr(args, "show_progress", False) and (query_number % 12 == 0 or query_number == len(cases)):
+            print(f"Benchmarked {query_number}/{len(cases)} queries", flush=True)
 
 
 def audit_scopes(cases, index, args, learned):
