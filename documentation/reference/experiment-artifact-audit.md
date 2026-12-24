@@ -8,6 +8,7 @@
 
 | Эксперимент | Архив | Что смотреть |
 | --- | --- | --- |
+| [Достраивание вложения на WikiCS 16/24 и DBLP‑64](../experiments/comparison/graph-completion-results.md) | `wikics-reports.tar.gz` и `dblp_proxy15-reports.tar.gz` | `revision.txt`, `settings.json`, `training.json` и `teacher-summary.json`, 1536 и 768 записей соответственно в `records.jsonl`, агрегаты в `summary.json` |
 | [DBLP FMS](../experiments/dblp/paper-neugn-vs-dfs-results.md) | `dblp_fms_paper_9pbfxWsx_reports.tar.gz` | `manifest.json`, `queries.json`, `summary.json`, `records.jsonl`, `run.log`, `exit_code` |
 | [Момент вызова на WikiCS и NELL](../experiments/comparison/proof-gate-and-fragment-server-results.md) | `proof_gate_suite_c0N9QUT7_json.tar.gz` | `manifest.json`, `summary.json` и `records.jsonl` в каталогах этапов |
 | [Выбор фрагментов на DBLP](../experiments/comparison/proof-gate-and-fragment-server-results.md) | `proof_fragments_retry_dOq6UuEA_reports.tar.gz` | `dblp/test.json`, `dblp/fragment_audit.json`, `dblp/label_counts.json` |

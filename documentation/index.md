@@ -50,6 +50,7 @@
 
 ## Сравнения между графами
 
+- [Графовый энкодер и декодер полного вложения на WikiCS и DBLP‑64](experiments/comparison/graph-completion-results.md)
 - [Аудит базовой линии NeuGN на WikiCS и LastFM](experiments/comparison/neugn-paper-baseline-audit.md)
 - [Серверные прогоны проверок на WikiCS, NELL и DBLP](experiments/comparison/proof-gate-and-fragment-server-results.md)
 - [Какую ветвь глубокого DFS можно закрыть выбором фрагмента](experiments/comparison/deep-fragment-oracle-hamster-wikics.md)
