@@ -34,11 +34,14 @@ def load_graph(path):
     with path.open() as stream:
         n = int(stream.readline())
         neighbors = []
-        for row in stream:
+        for u, row in enumerate(stream):
             degree, *vertices = map(int, row.split())
-            if degree != len(vertices) or len(set(vertices)) != len(vertices):
+            # Some Classic files list the same loop twice. The native reader
+            # represents loops as a flag, while repeated ordinary edges are invalid.
+            distinct = set(vertices)
+            if degree != len(vertices) or len(distinct) + max(0, vertices.count(u) - 1) != degree:
                 raise ValueError(f'Invalid adjacency row in {path}')
-            neighbors.append(set(vertices))
+            neighbors.append(distinct)
     if len(neighbors) != n or any(w < 0 or w >= n for row in neighbors for w in row):
         raise ValueError(f'Invalid vertex count or ID in {path}')
     if any(v not in neighbors[w] for v, row in enumerate(neighbors) for w in row):

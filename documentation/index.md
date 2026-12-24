@@ -50,6 +50,7 @@
 
 ## Сравнения между графами
 
+- [CPU-пилоты поиска первого вложения на WikiCS и Classic](experiments/comparison/cpu-search-research.md)
 - [Графовый энкодер и декодер полного вложения на WikiCS и DBLP‑64](experiments/comparison/graph-completion-results.md)
 - [Аудит базовой линии NeuGN на WikiCS и LastFM](experiments/comparison/neugn-paper-baseline-audit.md)
 - [Серверные прогоны проверок на WikiCS, NELL и DBLP](experiments/comparison/proof-gate-and-fragment-server-results.md)

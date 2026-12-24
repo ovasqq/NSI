@@ -1,0 +1,746 @@
+{
+  "settings": {
+    "suite": "classic",
+    "sizes": [
+      16,
+      24,
+      32
+    ],
+    "densities": [
+      "dense",
+      "sparse"
+    ],
+    "query_dir": null,
+    "classic_data": "/workspace/scratch/nsi-pathlad-data/benchmark-classical",
+    "classic_instances": "/workspace/scratch/nsi-pathlad-reference/Benchmark/15396.sh",
+    "classic_cpp": "/workspace/scratch/nsi-adaptive-dfs",
+    "family": null,
+    "count": 8,
+    "repeats": 2,
+    "seed": 92071,
+    "seconds": 0.18,
+    "steps": 100000,
+    "modes": [
+      "dfs",
+      "bits",
+      "bits-degree",
+      "cpp-dfs"
+    ],
+    "out": "/workspace/scratch/nsi-cpu-classic-native",
+    "python": "3.12.14",
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41"
+  },
+  "overall": {
+    "dfs": {
+      "outcomes": {
+        "unsat": 32,
+        "sat": 28,
+        "timeout": 68
+      },
+      "seconds": 14.081644060000485,
+      "index_seconds": 0.0,
+      "median_ms": 180.1392765000287,
+      "steps": 257749,
+      "shared_completed": 60,
+      "shared_completed_seconds": 0.9174396490002437,
+      "shared_baseline_seconds": 0.9174396490002437,
+      "new_completed": 0,
+      "lost_completed": 0,
+      "jumps": 0,
+      "skipped_siblings": 0,
+      "restarts": 0,
+      "memo_hits": 0
+    },
+    "bits": {
+      "outcomes": {
+        "unsat": 46,
+        "sat": 42,
+        "timeout": 40
+      },
+      "seconds": 9.628257735999455,
+      "index_seconds": 0.0067739750004420785,
+      "median_ms": 36.51118950000409,
+      "steps": 548190,
+      "shared_completed": 60,
+      "shared_completed_seconds": 0.635989085999654,
+      "shared_baseline_seconds": 0.9174396490002437,
+      "new_completed": 28,
+      "lost_completed": 0,
+      "jumps": 0,
+      "skipped_siblings": 0,
+      "restarts": 0,
+      "memo_hits": 0
+    },
+    "bits-degree": {
+      "outcomes": {
+        "unsat": 46,
+        "sat": 42,
+        "timeout": 40
+      },
+      "seconds": 9.25231461999931,
+      "index_seconds": 0.0046696320000592095,
+      "median_ms": 36.57637999998542,
+      "steps": 651300,
+      "shared_completed": 60,
+      "shared_completed_seconds": 0.5063923850001402,
+      "shared_baseline_seconds": 0.9174396490002437,
+      "new_completed": 28,
+      "lost_completed": 0,
+      "jumps": 0,
+      "skipped_siblings": 0,
+      "restarts": 0,
+      "memo_hits": 0
+    },
+    "cpp-dfs": {
+      "outcomes": {
+        "unsat": 46,
+        "sat": 37,
+        "timeout": 43,
+        "step_limit": 2
+      },
+      "seconds": 9.314735314,
+      "index_seconds": 0.0,
+      "median_ms": 17.6889,
+      "steps": 878131,
+      "shared_completed": 60,
+      "shared_completed_seconds": 0.219045714,
+      "shared_baseline_seconds": 0.9174396490002437,
+      "new_completed": 23,
+      "lost_completed": 0,
+      "jumps": 0,
+      "skipped_siblings": 0,
+      "restarts": 0,
+      "memo_hits": 0
+    }
+  },
+  "groups": {
+    "LV": {
+      "dfs": {
+        "outcomes": {
+          "unsat": 4,
+          "sat": 10,
+          "timeout": 2
+        },
+        "seconds": 0.49774181200007206,
+        "index_seconds": 0.0,
+        "median_ms": 7.909797500019522,
+        "steps": 23030,
+        "shared_completed": 14,
+        "shared_completed_seconds": 0.13719406500013065,
+        "shared_baseline_seconds": 0.13719406500013065,
+        "new_completed": 0,
+        "lost_completed": 0,
+        "jumps": 0,
+        "skipped_siblings": 0,
+        "restarts": 0,
+        "memo_hits": 0
+      },
+      "bits": {
+        "outcomes": {
+          "unsat": 4,
+          "sat": 10,
+          "timeout": 2
+        },
+        "seconds": 0.40273464799986414,
+        "index_seconds": 0.00031227199997374555,
+        "median_ms": 2.9755510000200047,
+        "steps": 32041,
+        "shared_completed": 14,
+        "shared_completed_seconds": 0.04269733399985398,
+        "shared_baseline_seconds": 0.13719406500013065,
+        "new_completed": 0,
+        "lost_completed": 0,
+        "jumps": 0,
+        "skipped_siblings": 0,
+        "restarts": 0,
+        "memo_hits": 0
+      },
+      "bits-degree": {
+        "outcomes": {
+          "unsat": 4,
+          "sat": 10,
+          "timeout": 2
+        },
+        "seconds": 0.3928931670000111,
+        "index_seconds": 8.282100020551297e-05,
+        "median_ms": 1.5978960000211373,
+        "steps": 36958,
+        "shared_completed": 14,
+        "shared_completed_seconds": 0.03286370299997543,
+        "shared_baseline_seconds": 0.13719406500013065,
+        "new_completed": 0,
+        "lost_completed": 0,
+        "jumps": 0,
+        "skipped_siblings": 0,
+        "restarts": 0,
+        "memo_hits": 0
+      },
+      "cpp-dfs": {
+        "outcomes": {
+          "unsat": 4,
+          "sat": 10,
+          "timeout": 2
+        },
+        "seconds": 0.39267827600000005,
+        "index_seconds": 0.0,
+        "median_ms": 2.3420099999999997,
+        "steps": 123224,
+        "shared_completed": 14,
+        "shared_completed_seconds": 0.031894276,
+        "shared_baseline_seconds": 0.13719406500013065,
+        "new_completed": 0,
+        "lost_completed": 0,
+        "jumps": 0,
+        "skipped_siblings": 0,
+        "restarts": 0,
+        "memo_hits": 0
+      }
+    },
+    "LargerLV": {
+      "dfs": {
+        "outcomes": {
+          "sat": 2,
+          "unsat": 10,
+          "timeout": 4
+        },
+        "seconds": 0.7806427670001312,
+        "index_seconds": 0.0,
+        "median_ms": 0.028943000017989107,
+        "steps": 76196,
+        "shared_completed": 12,
+        "shared_completed_seconds": 0.009258263999981864,
+        "shared_baseline_seconds": 0.009258263999981864,
+        "new_completed": 0,
+        "lost_completed": 0,
+        "jumps": 0,
+        "skipped_siblings": 0,
+        "restarts": 0,
+        "memo_hits": 0
+      },
+      "bits": {
+        "outcomes": {
+          "sat": 2,
+          "unsat": 10,
+          "timeout": 4
+        },
+        "seconds": 0.7919325609998396,
+        "index_seconds": 0.0013913550001234398,
+        "median_ms": 8.190203500021198,
+        "steps": 96716,
+        "shared_completed": 12,
+        "shared_completed_seconds": 0.07099535800000467,
+        "shared_baseline_seconds": 0.009258263999981864,
+        "new_completed": 0,
+        "lost_completed": 0,
+        "jumps": 0,
+        "skipped_siblings": 0,
+        "restarts": 0,
+        "memo_hits": 0
+      },
+      "bits-degree": {
+        "outcomes": {
+          "sat": 2,
+          "unsat": 10,
+          "timeout": 4
+        },
+        "seconds": 0.783845683000095,
+        "index_seconds": 0.0009407409999084848,
+        "median_ms": 7.389056999954846,
+        "steps": 124890,
+        "shared_completed": 12,
+        "shared_completed_seconds": 0.06305963500005873,
+        "shared_baseline_seconds": 0.009258263999981864,
+        "new_completed": 0,
+        "lost_completed": 0,
+        "jumps": 0,
+        "skipped_siblings": 0,
+        "restarts": 0,
+        "memo_hits": 0
+      },
+      "cpp-dfs": {
+        "outcomes": {
+          "sat": 2,
+          "unsat": 10,
+          "timeout": 2,
+          "step_limit": 2
+        },
+        "seconds": 0.5494249809999999,
+        "index_seconds": 0.0,
+        "median_ms": 1.65522,
+        "steps": 207465,
+        "shared_completed": 12,
+        "shared_completed_seconds": 0.018542581,
+        "shared_baseline_seconds": 0.009258263999981864,
+        "new_completed": 0,
+        "lost_completed": 0,
+        "jumps": 0,
+        "skipped_siblings": 0,
+        "restarts": 0,
+        "memo_hits": 0
+      }
+    },
+    "images-CVIU11": {
+      "dfs": {
+        "outcomes": {
+          "timeout": 16
+        },
+        "seconds": 2.960090186000002,
+        "index_seconds": 0.0,
+        "median_ms": 183.1783315000166,
+        "steps": 2944,
+        "shared_completed": 0,
+        "shared_completed_seconds": 0,
+        "shared_baseline_seconds": 0,
+        "new_completed": 0,
+        "lost_completed": 0,
+        "jumps": 0,
+        "skipped_siblings": 0,
+        "restarts": 0,
+        "memo_hits": 0
+      },
+      "bits": {
+        "outcomes": {
+          "unsat": 10,
+          "timeout": 6
+        },
+        "seconds": 1.618179895000253,
+        "index_seconds": 0.0025226770001154364,
+        "median_ms": 84.59936949998337,
+        "steps": 35559,
+        "shared_completed": 0,
+        "shared_completed_seconds": 0,
+        "shared_baseline_seconds": 0,
+        "new_completed": 10,
+        "lost_completed": 0,
+        "jumps": 0,
+        "skipped_siblings": 0,
+        "restarts": 0,
+        "memo_hits": 0
+      },
+      "bits-degree": {
+        "outcomes": {
+          "unsat": 10,
+          "timeout": 6
+        },
+        "seconds": 1.5917597399998158,
+        "index_seconds": 0.0018925389999822073,
+        "median_ms": 81.03608949994623,
+        "steps": 36000,
+        "shared_completed": 0,
+        "shared_completed_seconds": 0,
+        "shared_baseline_seconds": 0,
+        "new_completed": 10,
+        "lost_completed": 0,
+        "jumps": 0,
+        "skipped_siblings": 0,
+        "restarts": 0,
+        "memo_hits": 0
+      },
+      "cpp-dfs": {
+        "outcomes": {
+          "unsat": 10,
+          "timeout": 6
+        },
+        "seconds": 1.6987407,
+        "index_seconds": 0.0,
+        "median_ms": 108.09840000000001,
+        "steps": 28968,
+        "shared_completed": 0,
+        "shared_completed_seconds": 0,
+        "shared_baseline_seconds": 0,
+        "new_completed": 10,
+        "lost_completed": 0,
+        "jumps": 0,
+        "skipped_siblings": 0,
+        "restarts": 0,
+        "memo_hits": 0
+      }
+    },
+    "images-PR15": {
+      "dfs": {
+        "outcomes": {
+          "timeout": 10,
+          "sat": 6
+        },
+        "seconds": 2.1054031369999393,
+        "index_seconds": 0.0,
+        "median_ms": 180.33656099999007,
+        "steps": 24657,
+        "shared_completed": 6,
+        "shared_completed_seconds": 0.1651375610000514,
+        "shared_baseline_seconds": 0.1651375610000514,
+        "new_completed": 0,
+        "lost_completed": 0,
+        "jumps": 0,
+        "skipped_siblings": 0,
+        "restarts": 0,
+        "memo_hits": 0
+      },
+      "bits": {
+        "outcomes": {
+          "sat": 16
+        },
+        "seconds": 1.062892002999888,
+        "index_seconds": 0.00023943299993334222,
+        "median_ms": 47.49722400003975,
+        "steps": 51080,
+        "shared_completed": 6,
+        "shared_completed_seconds": 0.20362172700004066,
+        "shared_baseline_seconds": 0.1651375610000514,
+        "new_completed": 10,
+        "lost_completed": 0,
+        "jumps": 0,
+        "skipped_siblings": 0,
+        "restarts": 0,
+        "memo_hits": 0
+      },
+      "bits-degree": {
+        "outcomes": {
+          "sat": 14,
+          "timeout": 2
+        },
+        "seconds": 0.9647430860001123,
+        "index_seconds": 0.0004895110000688874,
+        "median_ms": 38.17642100000285,
+        "steps": 52889,
+        "shared_completed": 6,
+        "shared_completed_seconds": 0.1095040150001978,
+        "shared_baseline_seconds": 0.1651375610000514,
+        "new_completed": 8,
+        "lost_completed": 0,
+        "jumps": 0,
+        "skipped_siblings": 0,
+        "restarts": 0,
+        "memo_hits": 0
+      },
+      "cpp-dfs": {
+        "outcomes": {
+          "timeout": 5,
+          "sat": 11
+        },
+        "seconds": 1.25320579,
+        "index_seconds": 0.0,
+        "median_ms": 21.983099999999997,
+        "steps": 46143,
+        "shared_completed": 6,
+        "shared_completed_seconds": 0.04953899,
+        "shared_baseline_seconds": 0.1651375610000514,
+        "new_completed": 5,
+        "lost_completed": 0,
+        "jumps": 0,
+        "skipped_siblings": 0,
+        "restarts": 0,
+        "memo_hits": 0
+      }
+    },
+    "meshes-CVIU11": {
+      "dfs": {
+        "outcomes": {
+          "unsat": 12,
+          "timeout": 4
+        },
+        "seconds": 0.756680752000193,
+        "index_seconds": 0.0,
+        "median_ms": 0.9481250000362706,
+        "steps": 1424,
+        "shared_completed": 12,
+        "shared_completed_seconds": 0.015738638000129868,
+        "shared_baseline_seconds": 0.015738638000129868,
+        "new_completed": 0,
+        "lost_completed": 0,
+        "jumps": 0,
+        "skipped_siblings": 0,
+        "restarts": 0,
+        "memo_hits": 0
+      },
+      "bits": {
+        "outcomes": {
+          "unsat": 16
+        },
+        "seconds": 0.3642265299999963,
+        "index_seconds": 0.0009982770001215613,
+        "median_ms": 2.50387200003388,
+        "steps": 3366,
+        "shared_completed": 12,
+        "shared_completed_seconds": 0.11372218199994677,
+        "shared_baseline_seconds": 0.015738638000129868,
+        "new_completed": 4,
+        "lost_completed": 0,
+        "jumps": 0,
+        "skipped_siblings": 0,
+        "restarts": 0,
+        "memo_hits": 0
+      },
+      "bits-degree": {
+        "outcomes": {
+          "unsat": 16
+        },
+        "seconds": 0.36817274299971814,
+        "index_seconds": 0.0006941129998949691,
+        "median_ms": 2.4638470000013513,
+        "steps": 3366,
+        "shared_completed": 12,
+        "shared_completed_seconds": 0.10784105899972474,
+        "shared_baseline_seconds": 0.015738638000129868,
+        "new_completed": 4,
+        "lost_completed": 0,
+        "jumps": 0,
+        "skipped_siblings": 0,
+        "restarts": 0,
+        "memo_hits": 0
+      },
+      "cpp-dfs": {
+        "outcomes": {
+          "unsat": 16
+        },
+        "seconds": 0.152460774,
+        "index_seconds": 0.0,
+        "median_ms": 1.4555,
+        "steps": 3366,
+        "shared_completed": 12,
+        "shared_completed_seconds": 0.018433474000000002,
+        "shared_baseline_seconds": 0.015738638000129868,
+        "new_completed": 4,
+        "lost_completed": 0,
+        "jumps": 0,
+        "skipped_siblings": 0,
+        "restarts": 0,
+        "memo_hits": 0
+      }
+    },
+    "phase": {
+      "dfs": {
+        "outcomes": {
+          "timeout": 16
+        },
+        "seconds": 2.88626304800016,
+        "index_seconds": 0.0,
+        "median_ms": 180.17285200005517,
+        "steps": 126197,
+        "shared_completed": 0,
+        "shared_completed_seconds": 0,
+        "shared_baseline_seconds": 0,
+        "new_completed": 0,
+        "lost_completed": 0,
+        "jumps": 0,
+        "skipped_siblings": 0,
+        "restarts": 0,
+        "memo_hits": 0
+      },
+      "bits": {
+        "outcomes": {
+          "timeout": 16
+        },
+        "seconds": 2.8825315699998555,
+        "index_seconds": 0.0003025139999408566,
+        "median_ms": 180.0663120000081,
+        "steps": 312373,
+        "shared_completed": 0,
+        "shared_completed_seconds": 0,
+        "shared_baseline_seconds": 0,
+        "new_completed": 0,
+        "lost_completed": 0,
+        "jumps": 0,
+        "skipped_siblings": 0,
+        "restarts": 0,
+        "memo_hits": 0
+      },
+      "bits-degree": {
+        "outcomes": {
+          "timeout": 16
+        },
+        "seconds": 2.8847960289997445,
+        "index_seconds": 9.46300000350675e-05,
+        "median_ms": 180.05220899999586,
+        "steps": 381165,
+        "shared_completed": 0,
+        "shared_completed_seconds": 0,
+        "shared_baseline_seconds": 0,
+        "new_completed": 0,
+        "lost_completed": 0,
+        "jumps": 0,
+        "skipped_siblings": 0,
+        "restarts": 0,
+        "memo_hits": 0
+      },
+      "cpp-dfs": {
+        "outcomes": {
+          "timeout": 16
+        },
+        "seconds": 2.884319,
+        "index_seconds": 0.0,
+        "median_ms": 180.122,
+        "steps": 453003,
+        "shared_completed": 0,
+        "shared_completed_seconds": 0,
+        "shared_baseline_seconds": 0,
+        "new_completed": 0,
+        "lost_completed": 0,
+        "jumps": 0,
+        "skipped_siblings": 0,
+        "restarts": 0,
+        "memo_hits": 0
+      }
+    },
+    "scalefree": {
+      "dfs": {
+        "outcomes": {
+          "sat": 4,
+          "timeout": 6,
+          "unsat": 6
+        },
+        "seconds": 1.9221977369999195,
+        "index_seconds": 0.0,
+        "median_ms": 107.8548920000344,
+        "steps": 1628,
+        "shared_completed": 10,
+        "shared_completed_seconds": 0.45753328499995405,
+        "shared_baseline_seconds": 0.45753328499995405,
+        "new_completed": 0,
+        "lost_completed": 0,
+        "jumps": 0,
+        "skipped_siblings": 0,
+        "restarts": 0,
+        "memo_hits": 0
+      },
+      "bits": {
+        "outcomes": {
+          "sat": 4,
+          "timeout": 6,
+          "unsat": 6
+        },
+        "seconds": 1.2487965529998064,
+        "index_seconds": 0.0005130280001139909,
+        "median_ms": 31.853309499979332,
+        "steps": 5095,
+        "shared_completed": 10,
+        "shared_completed_seconds": 0.16658676699978514,
+        "shared_baseline_seconds": 0.45753328499995405,
+        "new_completed": 0,
+        "lost_completed": 0,
+        "jumps": 0,
+        "skipped_siblings": 0,
+        "restarts": 0,
+        "memo_hits": 0
+      },
+      "bits-degree": {
+        "outcomes": {
+          "sat": 6,
+          "timeout": 4,
+          "unsat": 6
+        },
+        "seconds": 0.9667824360000168,
+        "index_seconds": 0.00019400300004690507,
+        "median_ms": 31.56992950005133,
+        "steps": 2845,
+        "shared_completed": 10,
+        "shared_completed_seconds": 0.1643769060001432,
+        "shared_baseline_seconds": 0.45753328499995405,
+        "new_completed": 2,
+        "lost_completed": 0,
+        "jumps": 0,
+        "skipped_siblings": 0,
+        "restarts": 0,
+        "memo_hits": 0
+      },
+      "cpp-dfs": {
+        "outcomes": {
+          "sat": 4,
+          "timeout": 6,
+          "unsat": 6
+        },
+        "seconds": 1.16766551,
+        "index_seconds": 0.0,
+        "median_ms": 16.165699999999998,
+        "steps": 5146,
+        "shared_completed": 10,
+        "shared_completed_seconds": 0.08216851,
+        "shared_baseline_seconds": 0.45753328499995405,
+        "new_completed": 0,
+        "lost_completed": 0,
+        "jumps": 0,
+        "skipped_siblings": 0,
+        "restarts": 0,
+        "memo_hits": 0
+      }
+    },
+    "si": {
+      "dfs": {
+        "outcomes": {
+          "sat": 6,
+          "timeout": 10
+        },
+        "seconds": 2.172624621000068,
+        "index_seconds": 0.0,
+        "median_ms": 185.04951250002932,
+        "steps": 1673,
+        "shared_completed": 6,
+        "shared_completed_seconds": 0.13257783599999584,
+        "shared_baseline_seconds": 0.13257783599999584,
+        "new_completed": 0,
+        "lost_completed": 0,
+        "jumps": 0,
+        "skipped_siblings": 0,
+        "restarts": 0,
+        "memo_hits": 0
+      },
+      "bits": {
+        "outcomes": {
+          "sat": 10,
+          "timeout": 6
+        },
+        "seconds": 1.2569639759999518,
+        "index_seconds": 0.0004944190001197057,
+        "median_ms": 33.59902699997974,
+        "steps": 11960,
+        "shared_completed": 6,
+        "shared_completed_seconds": 0.03836571800002275,
+        "shared_baseline_seconds": 0.13257783599999584,
+        "new_completed": 4,
+        "lost_completed": 0,
+        "jumps": 0,
+        "skipped_siblings": 0,
+        "restarts": 0,
+        "memo_hits": 0
+      },
+      "bits-degree": {
+        "outcomes": {
+          "sat": 10,
+          "timeout": 6
+        },
+        "seconds": 1.299321735999797,
+        "index_seconds": 0.0002812739999171754,
+        "median_ms": 42.14388649995726,
+        "steps": 13187,
+        "shared_completed": 6,
+        "shared_completed_seconds": 0.02874706700004026,
+        "shared_baseline_seconds": 0.13257783599999584,
+        "new_completed": 4,
+        "lost_completed": 0,
+        "jumps": 0,
+        "skipped_siblings": 0,
+        "restarts": 0,
+        "memo_hits": 0
+      },
+      "cpp-dfs": {
+        "outcomes": {
+          "sat": 10,
+          "timeout": 6
+        },
+        "seconds": 1.216240283,
+        "index_seconds": 0.0,
+        "median_ms": 20.8432,
+        "steps": 10816,
+        "shared_completed": 6,
+        "shared_completed_seconds": 0.018467883,
+        "shared_baseline_seconds": 0.13257783599999584,
+        "new_completed": 4,
+        "lost_completed": 0,
+        "jumps": 0,
+        "skipped_siblings": 0,
+        "restarts": 0,
+        "memo_hits": 0
+      }
+    }
+  }
+}
