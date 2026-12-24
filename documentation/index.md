@@ -30,6 +30,7 @@
 
 ## WikiCS
 
+- [Селекторы точных доказательств для фиксированного G](experiments/comparison/fragment-proof-selectors.md)
 - [Ночное сравнение архитектур на WikiCS](experiments/wikics/check-selector-architecture-comparison.md)
 - [Переключение глубоких проверок на WikiCS](experiments/wikics/deep-fragment-switch-protocol.md)
 - [WikiCS · глубокий переключатель фрагментов](experiments/wikics/deep-fragment-switch-results.md)

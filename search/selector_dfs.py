@@ -33,18 +33,21 @@ class Probe:
     parent_domains: Domains
     probe_delay: int
     rank_context: tuple[float, ...] = ()
+    frontier_vertex: int | None = None
+    frontier: tuple[int, ...] = ()
 
 
 def search(space, *, seconds, step_limit, delay=128, depths=(10, 24), policy=None, continuation=None,
            max_probes=32, keep_continuations=True, probe_delays=None, probe_filter=None,
            reorder=None, prefix=None, fixed_order=False, rank_fixed_candidates=False,
-           rank_features=None, completion=None, probe_at=None):
+           rank_features=None, completion=None, probe_at=None, include_frontier=False):
     """A true policy verdict must prove UNSAT for the selected ancestor frame.
 
     A continuation begins at the current cursor, without repeating earlier work in its root frame.
     Domains and candidate orders are immutable while a frame is active.
     A probe_filter can sample eligible frames before taking their snapshots.
     probe_at can restrict requests to particular depths within the interval.
+    The optional frontier includes untried images and the image of any live child.
     With fixed_order, frames follow space.order. Candidate IDs set the default
     order; rank_fixed_candidates uses the dynamic support heuristic for those frames.
     """
@@ -141,11 +144,15 @@ def search(space, *, seconds, step_limit, delay=128, depths=(10, 24), policy=Non
                 for item in stack[1:depth+1]:
                     u, image = item.incoming
                     prefix[u] = image
+                frontier = ()
+                if include_frontier:
+                    cursor = ancestor.cursor - int(len(stack) > depth + 1)
+                    frontier = tuple(ancestor.candidates[cursor:])
                 probe = Probe(depth, steps, steps - ancestor.entry_step, returns - ancestor.entry_returns,
                               tuple(prefix), ancestor.domains,
                               tuple(replace(item) for item in stack[depth:]) if keep_continuations else (),
                               stack[depth-1].domains if depth else ancestor.domains, d,
-                              ancestor.rank_context)
+                              ancestor.rank_context, ancestor.vertex if include_frontier else None, frontier)
                 if completion is not None:
                     witness = completion(probe, deadline)
                     if witness is not None:

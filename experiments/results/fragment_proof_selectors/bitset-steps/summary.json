@@ -1,0 +1,333 @@
+{
+  "modes": {
+    "tree": {
+      "trials": 192,
+      "outcomes": {
+        "sat": 156,
+        "step_limit": 36
+      },
+      "mean_capped_ms": 102.0970660990012,
+      "p95_capped_ms": 500.0,
+      "counter_trials": 0,
+      "steps": 172882,
+      "probes": 0,
+      "gate_calls": 0,
+      "checks": 0,
+      "cuts": 754,
+      "gate_seconds": 0,
+      "decision_seconds": 0,
+      "check_seconds": 0,
+      "rank_calls": 0,
+      "rank_seconds": 0,
+      "local_calls": 0,
+      "local_cuts": 0,
+      "full_calls": 0,
+      "full_cuts": 0,
+      "considered": 1566,
+      "proof_seconds": 0.10880810610251501,
+      "cache_hits": 0,
+      "action_skip": 570,
+      "action_hall": 128,
+      "action_chain": 0,
+      "action_triangle": 0,
+      "action_star": 868
+    },
+    "mlp": {
+      "trials": 192,
+      "outcomes": {
+        "sat": 156,
+        "step_limit": 36
+      },
+      "mean_capped_ms": 102.02065804677811,
+      "p95_capped_ms": 500.0,
+      "counter_trials": 0,
+      "steps": 173038,
+      "probes": 0,
+      "gate_calls": 0,
+      "checks": 0,
+      "cuts": 760,
+      "gate_seconds": 0,
+      "decision_seconds": 0,
+      "check_seconds": 0,
+      "rank_calls": 0,
+      "rank_seconds": 0,
+      "local_calls": 0,
+      "local_cuts": 0,
+      "full_calls": 0,
+      "full_cuts": 0,
+      "considered": 1570,
+      "proof_seconds": 0.13766835999922478,
+      "cache_hits": 0,
+      "action_skip": 202,
+      "action_hall": 488,
+      "action_chain": 0,
+      "action_triangle": 10,
+      "action_star": 870
+    },
+    "hall": {
+      "trials": 192,
+      "outcomes": {
+        "sat": 156,
+        "step_limit": 36
+      },
+      "mean_capped_ms": 102.00757859903813,
+      "p95_capped_ms": 500.0,
+      "counter_trials": 0,
+      "steps": 172942,
+      "probes": 0,
+      "gate_calls": 0,
+      "checks": 0,
+      "cuts": 646,
+      "gate_seconds": 0,
+      "decision_seconds": 0,
+      "check_seconds": 0,
+      "rank_calls": 0,
+      "rank_seconds": 0,
+      "local_calls": 0,
+      "local_cuts": 0,
+      "full_calls": 0,
+      "full_cuts": 0,
+      "considered": 1560,
+      "proof_seconds": 0.02764731101342477,
+      "cache_hits": 0,
+      "action_skip": 0,
+      "action_hall": 1560,
+      "action_chain": 0,
+      "action_triangle": 0,
+      "action_star": 0
+    },
+    "cascade": {
+      "trials": 192,
+      "outcomes": {
+        "sat": 156,
+        "step_limit": 36
+      },
+      "mean_capped_ms": 102.04996796877215,
+      "p95_capped_ms": 500.0,
+      "counter_trials": 0,
+      "steps": 172682,
+      "probes": 0,
+      "gate_calls": 0,
+      "checks": 0,
+      "cuts": 752,
+      "gate_seconds": 0,
+      "decision_seconds": 0,
+      "check_seconds": 0,
+      "rank_calls": 0,
+      "rank_seconds": 0,
+      "local_calls": 0,
+      "local_cuts": 0,
+      "full_calls": 0,
+      "full_cuts": 0,
+      "considered": 1550,
+      "proof_seconds": 0.03909568103699712,
+      "cache_hits": 0,
+      "action_skip": 0,
+      "action_hall": 1550,
+      "action_chain": 0,
+      "action_triangle": 0,
+      "action_star": 394
+    },
+    "off": {
+      "trials": 192,
+      "outcomes": {
+        "sat": 156,
+        "step_limit": 36
+      },
+      "mean_capped_ms": 102.23060695329877,
+      "p95_capped_ms": 500.0,
+      "counter_trials": 0,
+      "steps": 181838,
+      "probes": 0,
+      "gate_calls": 0,
+      "checks": 0,
+      "cuts": 0,
+      "gate_seconds": 0,
+      "decision_seconds": 0,
+      "check_seconds": 0,
+      "rank_calls": 0,
+      "rank_seconds": 0,
+      "local_calls": 0,
+      "local_cuts": 0,
+      "full_calls": 0,
+      "full_cuts": 0,
+      "considered": 0,
+      "proof_seconds": 0,
+      "cache_hits": 0,
+      "action_skip": 0,
+      "action_hall": 0,
+      "action_chain": 0,
+      "action_triangle": 0,
+      "action_star": 0
+    }
+  },
+  "paired": {
+    "hall_vs_off": {
+      "queries": 96,
+      "matched_trials": 192,
+      "gained": 0,
+      "lost": 0,
+      "mean_ms_saved": 0.22302835426065334,
+      "ci95_ms_saved": [
+        -0.4816175241273868,
+        1.1015165699959082
+      ],
+      "median_fms_ratio": 1.0
+    },
+    "cascade_vs_off": {
+      "queries": 96,
+      "matched_trials": 192,
+      "gained": 0,
+      "lost": 0,
+      "mean_ms_saved": 0.1806389845266191,
+      "ci95_ms_saved": [
+        -0.4118552586731994,
+        0.9613427642724065
+      ],
+      "median_fms_ratio": 1.0
+    },
+    "tree_vs_off": {
+      "queries": 96,
+      "matched_trials": 192,
+      "gained": 0,
+      "lost": 0,
+      "mean_ms_saved": 0.1335408542975832,
+      "ci95_ms_saved": [
+        -0.4838184401497377,
+        0.8644700306078326
+      ],
+      "median_fms_ratio": 1.0
+    },
+    "mlp_vs_off": {
+      "queries": 96,
+      "matched_trials": 192,
+      "gained": 0,
+      "lost": 0,
+      "mean_ms_saved": 0.2099489065206702,
+      "ci95_ms_saved": [
+        -0.44510134664269196,
+        0.9889785127896287
+      ],
+      "median_fms_ratio": 1.0
+    },
+    "cascade_vs_hall": {
+      "queries": 96,
+      "matched_trials": 192,
+      "gained": 0,
+      "lost": 0,
+      "mean_ms_saved": -0.04238936973403421,
+      "ci95_ms_saved": [
+        -0.4104109367683388,
+        0.31144760663863724
+      ],
+      "median_fms_ratio": 1.0
+    },
+    "tree_vs_hall": {
+      "queries": 96,
+      "matched_trials": 192,
+      "gained": 0,
+      "lost": 0,
+      "mean_ms_saved": -0.08948749996307015,
+      "ci95_ms_saved": [
+        -0.5861892164489291,
+        0.36921602552932126
+      ],
+      "median_fms_ratio": 1.0
+    },
+    "mlp_vs_hall": {
+      "queries": 96,
+      "matched_trials": 192,
+      "gained": 0,
+      "lost": 0,
+      "mean_ms_saved": -0.013079447739983152,
+      "ci95_ms_saved": [
+        -0.4015881103939023,
+        0.3689369029250616
+      ],
+      "median_fms_ratio": 1.0
+    }
+  },
+  "offline": {
+    "train": {
+      "states": 633,
+      "proof_states": 271,
+      "oracle_ms": 95.32278603684972,
+      "checks": {
+        "hall": {
+          "proofs": 137,
+          "median_us": 9.618997864890844
+        },
+        "chain": {
+          "proofs": 57,
+          "median_us": 7.391001418000087
+        },
+        "triangle": {
+          "proofs": 66,
+          "median_us": 12.96499976888299
+        },
+        "star": {
+          "proofs": 245,
+          "median_us": 7.989998266566545
+        }
+      },
+      "selectors": {
+        "tree": 87.50699200347299,
+        "mlp": 91.38816403312376
+      }
+    },
+    "validation": {
+      "states": 206,
+      "proof_states": 146,
+      "oracle_ms": 116.58994699770119,
+      "checks": {
+        "hall": {
+          "proofs": 129,
+          "median_us": 12.053500540787354
+        },
+        "chain": {
+          "proofs": 6,
+          "median_us": 7.699500201852061
+        },
+        "triangle": {
+          "proofs": 5,
+          "median_us": 12.713000614894554
+        },
+        "star": {
+          "proofs": 131,
+          "median_us": 9.157000022241846
+        }
+      },
+      "selectors": {
+        "tree": 78.20926500789938,
+        "mlp": 80.73429800060694
+      }
+    },
+    "test": {
+      "states": 787,
+      "proof_states": 377,
+      "oracle_ms": 386.2391940561065,
+      "checks": {
+        "hall": {
+          "proofs": 322,
+          "median_us": 12.792002962669358
+        },
+        "chain": {
+          "proofs": 33,
+          "median_us": 9.142000635620207
+        },
+        "triangle": {
+          "proofs": 34,
+          "median_us": 18.493999959900975
+        },
+        "star": {
+          "proofs": 352,
+          "median_us": 8.063001587288454
+        }
+      },
+      "selectors": {
+        "tree": 299.1335760412039,
+        "mlp": 297.29900600388646
+      }
+    }
+  }
+}

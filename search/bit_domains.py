@@ -71,8 +71,21 @@ class BitDecision:
     steps: int
 
 
+@dataclass(frozen=True, slots=True)
+class BitSuffix:
+    """A DFS frame after completed failures, with only its live images."""
+
+    vertex: int
+    active: int
+    domains: tuple[int, ...]
+    prefix: tuple[int, ...]
+    steps: int
+    work: int
+    tried: int
+
+
 def bit_search(space, index, args, *, backjump=False, degree_order=False, lazy_order=False, memoize=False,
-               guide=None, forced_branch=None):
+               guide=None, forced_branch=None, suffix=None, proof_policy=None):
     """Find one embedding or exhaust the exact forward-checking search.
 
     With backjumping, each domain records the assignments that removed values.
@@ -81,6 +94,8 @@ def bit_search(space, index, args, *, backjump=False, degree_order=False, lazy_o
 
     A guide can promote one valid image or try a bounded, exact probe. A forced
     replay accepts a snapshot from the same search space and visits one branch.
+    A proof policy may refute a scope after failed siblings. A suffix replay
+    begins at that frame and fixes its first variable to the original pivot.
     """
     started = perf_counter()
     deadline = None if args.seconds is None else started + args.seconds
@@ -91,7 +106,14 @@ def bit_search(space, index, args, *, backjump=False, degree_order=False, lazy_o
     neighbors = [sum(variable_bits[v] for v in row) for row in query.adj_set]
     graph_neighbors = index.neighbors
     positions = index.positions
-    if forced_branch is None:
+    if forced_branch is not None and suffix is not None:
+        raise ValueError('Choose either a single branch or a suffix to replay')
+    if suffix is not None:
+        root = list(suffix.domains)
+        mapping = list(suffix.prefix)
+        active_root = suffix.active
+        forced = suffix.vertex, None, 0
+    elif forced_branch is None:
         root = [pack_positions([positions[v] for v in row]) for row in space.cand_set]
         mapping = [-1] * query.n
         active_root = (1 << query.n) - 1
@@ -150,7 +172,7 @@ def bit_search(space, index, args, *, backjump=False, degree_order=False, lazy_o
         adjacent = neighbors[vertex] & active
         label = labels[vertex]
         images = index.images[label]
-        if forced is None:
+        if forced is None or forced[1] is None:
             candidates = [(images[position], 1 << position) for position in bit_positions(domains[vertex])]
         else:
             candidates = [(forced[1], forced[2])]
@@ -192,6 +214,9 @@ def bit_search(space, index, args, *, backjump=False, degree_order=False, lazy_o
 
         failures = causes[vertex] if backjump else 0
         remaining.remove(vertex)
+        entered = steps
+        untried = domains[vertex] if forced is None or forced[1] is None else forced[2]
+        attempted_proof = False
         for offset, (image, image_bit) in enumerate(ordered):
             if deadline is not None and perf_counter() >= deadline:
                 outcome = "timeout"
@@ -231,6 +256,22 @@ def bit_search(space, index, args, *, backjump=False, degree_order=False, lazy_o
                     skipped += siblings
                     return conflict
                 failures |= conflict ^ variable_bit
+            if proof_policy is not None and not attempted_proof:
+                untried &= ~image_bit
+                if untried and proof_policy.eligible(steps, steps - entered, active.bit_count(), untried.bit_count()):
+                    attempted_proof = True
+                    narrowed = domains.copy()
+                    narrowed[vertex] = untried
+                    prefix = tuple(-1 if active & bit else v for bit, v in zip(variable_bits, mapping))
+                    snapshot = BitSuffix(vertex, active, tuple(narrowed), prefix, steps, steps - entered, offset + 1)
+                    scope = proof_policy.check(snapshot)
+                    if scope is not None:
+                        if backjump:
+                            # Prior candidates were ruled out with `failures`. The new
+                            # certificate explains the remaining candidates only.
+                            for u in scope:
+                                failures |= causes[u]
+                        return failures
         if memo_capacity:
             memo[key] = None
             if len(memo) > memo_capacity:
