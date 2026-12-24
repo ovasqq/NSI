@@ -17,7 +17,7 @@ from data.loaders import load
 from experiments.benchmark_branch_guide import store_rows
 from experiments.benchmark_cpu_search import fingerprint
 from experiments.benchmark_pathlad_classic import verify
-from experiments.check_policy_report import paired_report
+from experiments.check_policy_report import paired_report, proof_step_report
 from models.fragment_portfolio import freeze, freeze_pointer, train_gate, train_model, train_pointer
 from queries.random_walk import generate_query_set
 from search.enumerate import SearchSpace
@@ -448,6 +448,8 @@ def run(args):
 
     trials = list(online(cases['test'], index, args, models, gate, pointers))
     store_rows(args.out / 'records.jsonl.gz', trials)
+    step_metrics = proof_step_report(trials, args.steps)
+    (args.out / 'fms.json').write_text(json.dumps(step_metrics, indent=2) + '\n')
     contrasts = [(mode, 'off') for mode in args.modes if mode != 'off']
     contrasts.extend((mode, 'rule') for mode in ('fixed', 'structure', 'fixed-cache') if mode in args.modes and 'rule' in args.modes)
     result = paired_report(trials, contrasts)

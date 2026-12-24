@@ -6,6 +6,7 @@ import networkx as nx
 import numpy as np
 import torch
 
+from experiments.check_policy_report import proof_step_report
 from models.fragment_portfolio import PointerModel, ProofModel, freeze, freeze_pointer
 from search.bit_domains import BitSuffix, LabelBitsets, bit_positions, bit_search, pack_positions
 from search.bit_proofs import CHECKS, BitChecks, BitProofCache
@@ -19,6 +20,22 @@ from search.selector_dfs import search
 
 def make_space(q, g):
     return SearchSpace(q, g, nlf_filter(q, g), range(q.n))
+
+
+def test_proof_step_report_separates_matches_proofs_and_censoring():
+    trials = [
+        ('off', 'a', 'sat', 7, 7), ('hall', 'a', 'sat', 5, 5),
+        ('off', 'b', 'unsat', 8, None), ('hall', 'b', 'unsat', 3, None),
+        ('off', 'c', 'step_limit', 8, None), ('hall', 'c', 'timeout', 4, None),
+    ]
+    rows = [dict(mode=mode, query=query, repeat=0, group='24/edited', outcome=outcome, steps=steps, fms=fms)
+            for mode, query, outcome, steps, fms in trials]
+    report = proof_step_report(rows, 8)['cohorts']['edited']
+    assert report['modes']['off']['coverage']['8'] == dict(found_by_k=1, censored_before_k=0)
+    assert report['modes']['hall']['coverage']['8'] == dict(found_by_k=1, censored_before_k=1)
+    paired = report['paired_vs_off']['hall']
+    assert (paired['both_sat'], paired['fms_sum'], paired['baseline_fms_sum']) == (1, 5, 7)
+    assert (paired['both_unsat'], paired['unsat_steps_sum'], paired['baseline_unsat_steps_sum']) == (1, 3, 8)
 
 
 def test_delayed_frontier_includes_live_child_and_every_untried_image():

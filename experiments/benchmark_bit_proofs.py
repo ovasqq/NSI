@@ -18,7 +18,7 @@ from experiments.benchmark_branch_guide import store_rows
 from experiments.benchmark_engine_guide import fit_cost_tree, tree_action
 from experiments.benchmark_fragment_portfolio import SPLITS, banks, prepare
 from experiments.benchmark_pathlad_classic import verify
-from experiments.check_policy_report import paired_report
+from experiments.check_policy_report import paired_report, proof_step_report
 from search.bit_domains import LabelBitsets, bit_positions, bit_search
 from search.bit_proofs import CHECKS, BitChecks, BitProofCache
 from search.nlf_index import NLFIndex
@@ -244,6 +244,8 @@ def run(args):
     (args.out / 'selection.json').write_text(json.dumps(configuration, indent=2) + '\n')
     benchmark = list(trials(data['test'], index, args, selectors))
     store_rows(args.out / 'records.jsonl.gz', benchmark)
+    step_metrics = proof_step_report(benchmark, args.steps)
+    (args.out / 'fms.json').write_text(json.dumps(step_metrics, indent=2) + '\n')
     contrasts = [(mode, 'off') for mode in args.modes if mode != 'off']
     contrasts.extend((m, 'hall') for m in ('hall-cache', 'cascade', 'cascade-cache', 'tree', 'mlp')
                      if m in args.modes and 'hall' in args.modes)
