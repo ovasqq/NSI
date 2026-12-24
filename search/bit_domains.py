@@ -85,7 +85,7 @@ class BitSuffix:
 
 
 def bit_search(space, index, args, *, backjump=False, degree_order=False, lazy_order=False, memoize=False,
-               guide=None, forced_branch=None, suffix=None, proof_policy=None):
+               guide=None, forced_branch=None, suffix=None, proof_policy=None, reorder=None):
     """Find one embedding or exhaust the exact forward-checking search.
 
     With backjumping, each domain records the assignments that removed values.
@@ -96,6 +96,7 @@ def bit_search(space, index, args, *, backjump=False, degree_order=False, lazy_o
     replay accepts a snapshot from the same search space and visits one branch.
     A proof policy may refute a scope after failed siblings. A suffix replay
     begins at that frame and fixes its first variable to the original pivot.
+    A reorder hook can permute the already valid images for a variable.
     """
     started = perf_counter()
     deadline = None if args.seconds is None else started + args.seconds
@@ -135,6 +136,7 @@ def bit_search(space, index, args, *, backjump=False, degree_order=False, lazy_o
     steps = jumps = skipped = memo_hits = 0
     all_variables = (1 << query.n) - 1
     outcome = "unsat"
+    reorder_depth = getattr(reorder, "max_depth", None)
 
     def guided_probe(decision, image):
         nonlocal steps
@@ -211,6 +213,15 @@ def bit_search(space, index, args, *, backjump=False, degree_order=False, lazy_o
                             return None
                     else:
                         ordered = [candidates[offset], *candidates[:offset], *candidates[offset + 1:]]
+
+        if (reorder is not None and len(candidates) > 1
+                and (reorder_depth is None or query.n - len(remaining) < reorder_depth)):
+            positions_by_image = dict(candidates)
+            prefix = [-1 if active & bit else v for bit, v in zip(variable_bits, mapping)]
+            ranked = reorder(query.n - len(remaining), vertex, prefix, list(positions_by_image))
+            if len(ranked) != len(candidates) or set(ranked) != positions_by_image.keys():
+                raise ValueError("A reorder hook must permute the local candidates")
+            ordered = [(v, positions_by_image[v]) for v in ranked]
 
         failures = causes[vertex] if backjump else 0
         remaining.remove(vertex)

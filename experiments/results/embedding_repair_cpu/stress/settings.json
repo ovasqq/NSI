@@ -1,0 +1,84 @@
+{
+  "out": "/workspace/scratch/nsi-repair-final-stress",
+  "repair_checkpoint": "/workspace/scratch/nsi-repair-final-train/repair.pt",
+  "neugn_checkpoint": "/workspace/scratch/nsi-neugn-repair-baseline.pt",
+  "train_only": false,
+  "audit_scopes": true,
+  "modes": [
+    "adaptive",
+    "adaptive-support",
+    "neugn",
+    "greedy-hint",
+    "single",
+    "block",
+    "transformer",
+    "transformer-rank"
+  ],
+  "sizes": [
+    32,
+    40,
+    48
+  ],
+  "seconds": 0.25,
+  "repair_ms": 20.0,
+  "train": 36,
+  "validation": 10,
+  "test": 12,
+  "edited": 8,
+  "added_edges": 6,
+  "seed": 27321,
+  "test_seed": 81019,
+  "epochs": 24,
+  "pretrain_steps": 80,
+  "repeats": 2,
+  "steps": 30000,
+  "rounds": 5,
+  "repair_steps": 900,
+  "scope_steps": 144,
+  "neugn_depth": 10,
+  "graph": "wikics",
+  "target_fingerprint": "adedbb718a3521fe968b1270caad13584784c6794a3e6c1db321f8a783b29f33",
+  "target_vertices": 11701,
+  "target_edges": 215603,
+  "python": "3.12.14",
+  "torch": "2.15.0+cpu",
+  "threads": 1,
+  "counts": {
+    "train": {
+      "32/walk": 36,
+      "40/walk": 36,
+      "48/walk": 36
+    },
+    "validation": {
+      "32/walk": 10,
+      "40/walk": 10,
+      "48/walk": 10
+    },
+    "test": {
+      "32/walk": 12,
+      "32/edited": 8,
+      "40/walk": 12,
+      "40/edited": 8,
+      "48/walk": 12,
+      "48/edited": 8
+    }
+  },
+  "repair_checkpoint_sha256": "d8df6321d252f6328fa9e526401347d188db8b1c53d11f5a72c0702a6f7113ce",
+  "neugn": {
+    "config": {
+      "num_g": 11701,
+      "num_labels": 10,
+      "d": 64,
+      "layers": 2,
+      "heads": 4,
+      "ffn": 192,
+      "gcn_layers": 2,
+      "dropout": 0.1,
+      "max_len": 512,
+      "token_labels": false,
+      "use_gcn": true,
+      "input_variant": "paper"
+    },
+    "checkpoint_sha256": "1e3636a3452bb367fa0baff3e6182862af3717fcf4b003a831017945b9eccb56"
+  }
+}

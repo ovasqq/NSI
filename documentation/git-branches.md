@@ -16,6 +16,7 @@
 | [`codex/check-policy-matrix`](https://github.com/ovasqq/NSI/tree/codex/check-policy-matrix) · `b204a50` | Эвристические и обучаемые политики вызова проверок с DFS и NeuGN на WikiCS и DBLP, а также сравнение на Classic. | `experiments/launch_check_policy_matrix.sh`, [серверный протокол](experiments/comparison/check-policy-matrix-server.md) |
 | [`codex/graph-check-selector`](https://github.com/ovasqq/NSI/tree/codex/graph-check-selector) · `e9c1d81` | Графовый селектор выбирает между продолжением поиска, локальными проверками и полной проверкой. Сравнения на WikiCS, DBLP и Classic. | `experiments/launch_graph_check_selector.sh`, [серверный протокол](experiments/comparison/graph-check-selector-server.md) |
 | [`codex/graph-completion`](https://github.com/ovasqq/NSI/tree/codex/graph-completion) · `29360cd`, `ef17aff` | Отдельный графовый энкодер и GRU-декодер достраивают частичное сопоставление. WikiCS 16/24 и DBLP‑64 с ранней остановкой обучения. | `experiments/launch_completion.sh`, [результаты обоих прогонов](experiments/comparison/graph-completion-results.md) |
+| `codex/neural-repair-cpu` · локальная ветка от `3e43896` | Жадное отображение, выбор блока нейросетью и точный локальный ремонт с возвратом к DFS на WikiCS. | `experiments/benchmark_embedding_repair.py`, [результаты](experiments/comparison/embedding-repair-cpu.md) |
 
 ## Как читать историю
 
@@ -32,6 +33,7 @@ flowchart TD
     selector --> completion["codex/graph-completion"]
     completion --> wiki["WikiCS 16/24 · 29360cd"]
     completion --> dblp64["DBLP 64 · ef17aff · ранняя остановка"]
+    fixed["codex/proof-selectors · 3e43896"] --> repair["codex/neural-repair-cpu · WikiCS"]
 ```
 
 Стрелки между ветками показывают происхождение кода. Два листа `codex/graph-completion` обозначают завершённые прогоны с точными SHA.

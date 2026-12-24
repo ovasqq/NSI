@@ -1,0 +1,66 @@
+{
+  "out": "/workspace/scratch/nsi-repair-final-train",
+  "repair_checkpoint": null,
+  "neugn_checkpoint": null,
+  "train_only": true,
+  "audit_scopes": false,
+  "modes": [
+    "adaptive",
+    "adaptive-support",
+    "neugn",
+    "greedy-hint",
+    "single",
+    "block",
+    "transformer",
+    "transformer-rank"
+  ],
+  "sizes": [
+    24,
+    32,
+    40
+  ],
+  "seconds": 0.25,
+  "repair_ms": 20.0,
+  "train": 36,
+  "validation": 10,
+  "test": 14,
+  "edited": 6,
+  "added_edges": 2,
+  "seed": 27321,
+  "test_seed": null,
+  "epochs": 24,
+  "pretrain_steps": 80,
+  "repeats": 2,
+  "steps": 30000,
+  "rounds": 5,
+  "repair_steps": 900,
+  "scope_steps": 144,
+  "neugn_depth": 10,
+  "graph": "wikics",
+  "target_fingerprint": "adedbb718a3521fe968b1270caad13584784c6794a3e6c1db321f8a783b29f33",
+  "target_vertices": 11701,
+  "target_edges": 215603,
+  "python": "3.12.14",
+  "torch": "2.15.0+cpu",
+  "threads": 1,
+  "counts": {
+    "train": {
+      "24/walk": 36,
+      "32/walk": 36,
+      "40/walk": 36
+    },
+    "validation": {
+      "24/walk": 10,
+      "32/walk": 10,
+      "40/walk": 10
+    },
+    "test": {
+      "24/walk": 14,
+      "24/edited": 6,
+      "32/walk": 14,
+      "32/edited": 6,
+      "40/walk": 14,
+      "40/edited": 6
+    }
+  }
+}
