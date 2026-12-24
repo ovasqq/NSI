@@ -33,20 +33,23 @@ def make_banks(name, splits, nlf, args, vectors, vocab, starter_path, wide_step_
         return data["training"], data["validation"]
     started = perf_counter()
     counts = {}
+    training = []
     if name == "start":
-        training = start_data(splits["train"], nlf, args.seed, args.pivots)
+        if not args.online:
+            training = start_data(splits["train"], nlf, args.seed, args.pivots)
         validation = start_data(splits["validation"], nlf, args.seed+1, args.pivots)
     else:
         model = model_for(vocab, args, "start")
         model.load_state_dict(load_tensor(starter_path))
         starter = StartPolicy(model, vectors.cpu())
-        training, counts["wide_train"] = wide_step_data(splits["train"], nlf, args, args.copies, args.seed+2)
         validation, counts["wide_validation"] = wide_step_data(splits["validation"], nlf, args, 1, args.seed+3)
-        natural, counts["natural_train"] = step_data(splits["train"], nlf, args, starter, salt=4)
+        if not args.online:
+            training, counts["wide_train"] = wide_step_data(splits["train"], nlf, args, args.copies, args.seed+2)
+            natural, counts["natural_train"] = step_data(splits["train"], nlf, args, starter, salt=4)
+            training.extend(natural)
         natural_val, counts["natural_validation"] = step_data(splits["validation"], nlf, args, starter, salt=5)
-        training.extend(natural)
         validation.extend(natural_val)
-    train_tensors = tensorize(training, "cpu", step=name == "step")
+    train_tensors = None if args.online else tensorize(training, "cpu", step=name == "step")
     val_tensors = tensorize(validation, "cpu", step=name == "step")
     atomic_save(dict(training=train_tensors, validation=val_tensors, counts=counts,
                      train_rows=len(training), validation_rows=len(validation),
@@ -58,7 +61,7 @@ def make_banks(name, splits, nlf, args, vectors, vocab, starter_path, wide_step_
     return data["training"], data["validation"]
 
 
-def fit_stage(name, model, vectors, banks, args, milestones):
+def fit_stage(name, model, vectors, banks, args, milestones, online=None):
     device = vectors.device
     training, validation = banks
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=.01)
@@ -72,13 +75,20 @@ def fit_stage(name, model, vectors, banks, args, milestones):
         optimizer.load_state_dict(state["optimizer"])
         completed, best_loss, best_epoch = state["epoch"], state["best_loss"], state["best_epoch"]
         best_weights = {k: v.cpu() for k, v in state["best_model"].items()}
+        if online is not None:
+            online.restore(state["online_history"])
+            if len(online.history) != completed:
+                raise ValueError("Online history and checkpoint epoch disagree")
         atomic_save(best_weights, best_path)
         print(f"{name}: resume after epoch {completed}", flush=True)
-    train_n, val_n = len(training[1]), len(validation[1])
+    val_n = len(validation[1])
     bank = torch.cat((vectors, torch.zeros_like(vectors[:1])))
     generator = torch.Generator(device=device)
     for epoch in range(completed + 1, args.epochs + 1):
         started = perf_counter()
+        if online is not None:
+            training = online(epoch)
+        train_n = len(training[1])
         model.train()
         generator.manual_seed(args.seed + epoch)
         order = torch.randperm(train_n, generator=generator, device=device)
@@ -105,12 +115,17 @@ def fit_stage(name, model, vectors, banks, args, milestones):
                 best_weights = weights
             if epoch in milestones:
                 atomic_save(weights, args.out / f"{name}-epoch-{epoch}.pt")
-            atomic_save(dict(epoch=epoch, model=weights, optimizer=optimizer.state_dict(),
-                             best_loss=best_loss, best_epoch=best_epoch, best_model=best_weights), state_path)
+            state = dict(epoch=epoch, model=weights, optimizer=optimizer.state_dict(),
+                         best_loss=best_loss, best_epoch=best_epoch, best_model=best_weights)
+            if online is not None:
+                state["online_history"] = online.history
+            atomic_save(state, state_path)
             if best_epoch == epoch:
                 atomic_save(best_weights, best_path)
             row = dict(epoch=epoch, train_loss=(total / len(order)).item(), validation_loss=measured,
                        best_epoch=best_epoch, epoch_seconds=perf_counter()-started, samples=len(order))
+            if online is not None:
+                row.update(new_queries=len(online.history[-1]["query_hashes"]), data_seconds=online.history[-1]["data_seconds"])
             with log_path.open("a") as stream:
                 print(json.dumps(row), file=stream)
             print(f"{name}: epoch {epoch}/{args.epochs}, validation loss {measured:.4f}", flush=True)

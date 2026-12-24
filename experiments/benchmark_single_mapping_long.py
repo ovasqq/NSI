@@ -5,9 +5,11 @@ from collections import defaultdict
 import json
 from pathlib import Path
 from random import Random
+from statistics import median
 from time import perf_counter
 
 import torch
+import networkx as nx
 
 from data.loaders import load
 from experiments.benchmark_embedding_repair import banks, fingerprint, store_rows
@@ -15,6 +17,7 @@ from experiments.benchmark_state_value import write_json
 from experiments.single_mapping_long_data import wide_step_data
 from experiments.single_mapping_long_eval import component_rows, controlled_rows, summarize
 from experiments.single_mapping_long_fit import atomic_save, fit_stage, load_tensor, make_banks, model_for
+from experiments.single_mapping_online_data import OnlineQueries, query_hash
 from models.embedding_repair import pretrain_vectors
 from models.single_mapping import StartPolicy, StepPolicy
 from search.nlf_index import NLFIndex
@@ -37,6 +40,11 @@ def run(args):
     milestones = sorted({args.epochs, *(n for n in args.milestones if n <= args.epochs)})
     settings = {k: v for k, v in vars(args).items() if k not in ("resume", "out")}
     settings.update(graph_id=graph_id, split_ids=split_ids, milestones=milestones)
+    if args.online:
+        heldout = {name: sorted({query_hash(case.query) for case in splits[name]})
+                   for name in ("validation", "test")}
+        settings["heldout_wl"] = heldout
+        settings["networkx"] = nx.__version__
     settings = json.loads(json.dumps(settings))
     if args.resume:
         if json.loads((args.out / "settings.json").read_text()) != settings:
@@ -57,12 +65,28 @@ def run(args):
     if tuple(vectors.shape) != (graph.n, args.vector_width) or not torch.isfinite(vectors).all():
         raise ValueError("Invalid target embeddings")
     best_epochs = {}
+    history = {}
+    reserved = set().union(*heldout.values()) if args.online else set()
     for name in ("start", "step"):
         torch.manual_seed(args.seed)
         model = model_for(vocab, args, name).to(args.device)
         tensors = make_banks(name, splits, nlf, args, vectors, vocab, args.out / "start-best.pt", wide_step_data)
-        best_epochs[name] = fit_stage(name, model, vectors, tensors, args, milestones)
+        source = None
+        if args.online:
+            starter = None
+            if name == "step":
+                frozen_start = model_for(vocab, args, "start")
+                frozen_start.load_state_dict(load_tensor(args.out / "start-best.pt"))
+                starter = StartPolicy(frozen_start, vectors.cpu())
+            source = OnlineQueries(name, nlf, args, reserved, starter)
+        best_epochs[name] = fit_stage(name, model, vectors, tensors, args, milestones, online=source)
+        if source is not None:
+            history[name] = source.history
+            reserved.update(key for row in source.history for key in row["query_hashes"])
         del model, tensors
+    if args.online:
+        store_rows(args.out / "online-epochs.jsonl.gz",
+                   (dict(phase=phase, **row) for phase, epochs in history.items() for row in epochs))
 
     starts, steps = {"heur": None}, {"heur": None}
     snapshots = {f"e{n}": f"epoch-{n}" for n in milestones if n != args.epochs}
@@ -90,8 +114,11 @@ def run(args):
                (dict(query=k, embeddings=sorted(v)) for k, v in known.items()))
     summary_path = args.out / "summary.json"
     temporary = summary_path.with_suffix(".tmp")
+    online_report = {phase: dict(epochs=len(epochs), unique_queries=sum(len(r["query_hashes"]) for r in epochs),
+                                 median_data_seconds=median(r["data_seconds"] for r in epochs))
+                     for phase, epochs in history.items()}
     write_json(temporary, dict(best_epochs=best_epochs, cohorts=report, trials=len(rows),
-                               audit_ids=[case.key for case in audit]))
+                               audit_ids=[case.key for case in audit], online=online_report))
     temporary.replace(summary_path)
     print(f"Finished {len(rows)} trials. Results in {args.out}", flush=True)
 
@@ -101,6 +128,7 @@ def main():
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--online", action="store_true", help="Generate fresh training queries every epoch")
     parser.add_argument("--distances", type=int, nargs="+", default=(1, 3, 6, 12, 20, 28))
     parser.add_argument("--milestones", type=int, nargs="+", default=(12, 50, 100, 250, 500, 1000))
     parser.add_argument("--seconds", type=float, default=.5)
@@ -111,7 +139,9 @@ def main():
                               added_edges=6, seed=78461, test_seed=93451, width=64, vector_width=128,
                               pivots=3, copies=2, epochs=1000, batch=128, samples_per_epoch=1024,
                               validate_every=25, pretrain_steps=320, teacher_steps=768, teacher_beam=6,
-                              beam=2, steps=4096, audit_steps=256, audit_queries=12, repeats=1).items():
+                              beam=2, steps=4096, audit_steps=256, audit_queries=12, repeats=1,
+                              online_start_queries=240, online_step_queries=96, online_copies=1,
+                              online_teacher_queries=4).items():
         parser.add_argument(f"--{name.replace('_', '-')}", type=int, default=default)
     args = parser.parse_args()
     if not (0 < args.pivots < 32 and 0 < min(args.distances) <= max(args.distances) <= 32-args.pivots
@@ -122,7 +152,9 @@ def main():
                     args.teacher_beam, args.beam, args.steps, args.audit_steps, args.repeats,
                     args.audit_seconds, args.seconds, args.teacher_seconds, args.lr, *args.milestones) > 0
             and min(args.edited_train, args.edited_validation, args.edited, args.audit_queries,
-                    args.samples_per_epoch, args.seed, args.test_seed) >= 0):
+                    args.samples_per_epoch, args.seed, args.test_seed, args.online_teacher_queries) >= 0
+            and min(args.online_start_queries, args.online_step_queries, args.online_copies) > 0
+            and args.online_teacher_queries <= args.online_step_queries):
         parser.error("Invalid sizes, distances, model widths or budgets")
     run(args)
 

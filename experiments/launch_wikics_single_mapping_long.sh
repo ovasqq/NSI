@@ -30,7 +30,11 @@ fi
   "$PYTHON" -u -m experiments.benchmark_single_mapping_long --device cuda:0 --out "$RUN/results" "${flags[@]}" "$@"
   date -Is
 ) 2>&1 | tee -a "$RUN/run.log"
-tar -czf "$RUN/analysis.tar.gz" -C "$RUN" commit.txt run.log results/settings.json results/summary.json \
-  results/records.jsonl.gz results/reference-bank.jsonl.gz results/vectors.json \
-  results/start-data.json results/step-data.json results/start-epochs.jsonl results/step-epochs.jsonl
+files=(commit.txt run.log results/settings.json results/summary.json
+       results/records.jsonl.gz results/reference-bank.jsonl.gz results/vectors.json
+       results/start-data.json results/step-data.json results/start-epochs.jsonl results/step-epochs.jsonl)
+if [[ -s "$RUN/results/online-epochs.jsonl.gz" ]]; then
+  files+=(results/online-epochs.jsonl.gz)
+fi
+tar -czf "$RUN/analysis.tar.gz" -C "$RUN" "${files[@]}"
 printf 'Analysis archive: %s\n' "$RUN/analysis.tar.gz"

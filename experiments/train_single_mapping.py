@@ -55,7 +55,7 @@ def path_examples(problem, path, pivots, rng):
         yield row, [(u, candidate_pool(available[u], v, rng))], tuple(available)
 
 
-def step_data(cases, nlf, args, start_policy, *, student=None, salt=0):
+def step_data(cases, nlf, args, start_policy, *, student=None, salt=0, include_corruption=True, progress=True):
     rng = Random(args.seed + salt)
     rows, counts = [], Counter()
     for case_index, case in enumerate(cases, 1):
@@ -80,7 +80,7 @@ def step_data(cases, nlf, args, start_policy, *, student=None, salt=0):
             if teacher.mapping is not None:
                 counts[f"{mode}_found"] += 1
                 rows.extend(path_examples(problem, teacher.path, pivots, rng))
-        if case.origin and student is None:
+        if case.origin and student is None and include_corruption:
             pivots = tuple(space.order[:args.pivots]) if rng.randrange(2) else ()
             initial, inverse = corrupted_start(problem, case.origin, pivots, rng.randint(1, 6), rng)
             path = []
@@ -93,7 +93,7 @@ def step_data(cases, nlf, args, start_policy, *, student=None, salt=0):
                 raise AssertionError("Corruption reverse path must reach a witness")
             counts["reversible_paths"] += 1
             rows.extend(path_examples(problem, path, pivots, rng))
-        if case_index % 36 == 0 or case_index == len(cases):
+        if progress and (case_index % 36 == 0 or case_index == len(cases)):
             print(f"Teacher {case_index}/{len(cases)} queries, {len(rows)} labeled actions", flush=True)
     return rows, dict(counts)
 
