@@ -188,13 +188,13 @@ def collect(cases, index, seed):
     return rows, dict(counts)
 
 
-def pack(rows, training=False):
+def pack(rows, training=False, *, scalar_features=4):
     b = len(rows)
     n = max(len(row["images"]) for row in rows)
     k = max(len(row["groups"]) for row in rows)
     ids = np.zeros((b, n), dtype=np.int64)
     labels = np.zeros_like(ids)
-    scalars = np.zeros((b, n, 4), dtype=np.float32)
+    scalars = np.zeros((b, n, scalar_features), dtype=np.float32)
     relations = np.zeros((b, n + 1, n + 1), dtype=np.int64)
     keep = np.zeros((b, n + 1), dtype=bool)
     scopes = np.full((b, k, 5), -1, dtype=np.int64)

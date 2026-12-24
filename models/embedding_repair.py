@@ -93,10 +93,10 @@ class RelationLayer(nn.Module):
 
 
 class MappingEncoder(nn.Module):
-    def __init__(self, num_labels, embedding_width, width, layers, heads):
+    def __init__(self, num_labels, embedding_width, width, layers, heads, scalar_features=4):
         super().__init__()
         self.label = nn.Embedding(num_labels, 16)
-        self.input = nn.Linear(embedding_width + 16 + 4, width)
+        self.input = nn.Linear(embedding_width + 16 + scalar_features, width)
         self.query = nn.Parameter(torch.zeros(1, 1, width))
         self.layers = nn.ModuleList(RelationLayer(width, heads) for _ in range(layers))
 

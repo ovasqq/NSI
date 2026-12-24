@@ -30,6 +30,7 @@
 
 ## WikiCS
 
+- [Серверный протокол диагностики обучаемого старта, шага и пивотов](experiments/wikics/single-mapping-server.md)
 - [План исследования обучаемого старта и шага в пространстве отображений](research/learned-mapping-start-and-step.md)
 - [Поиск по полным отображениям с эвристическим и обучаемым лучом](experiments/wikics/mapping-beam-dexter.md)
 - [Модель ценности отображения и серверный протокол Dexter](experiments/wikics/state-value-dexter.md)
