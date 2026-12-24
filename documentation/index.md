@@ -30,6 +30,7 @@
 
 ## WikiCS
 
+- [Поиск по полным отображениям с эвристическим и обучаемым лучом](experiments/wikics/mapping-beam-dexter.md)
 - [Модель ценности отображения и серверный протокол Dexter](experiments/wikics/state-value-dexter.md)
 - [CPU-пилот локального ремонта отображения с помощью Transformer](experiments/comparison/embedding-repair-cpu.md)
 - [Селекторы точных доказательств для фиксированного G](experiments/comparison/fragment-proof-selectors.md)
