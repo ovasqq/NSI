@@ -1,0 +1,68 @@
+{
+  "suite": "wikics",
+  "classic_data": null,
+  "classic_instances": null,
+  "out": "/workspace/scratch/nsi-neuro-wikics-probes",
+  "checkpoints": "/workspace/scratch/nsi-neuro-wikics-pilot",
+  "modes": [
+    "degree-jump",
+    "support-jump",
+    "restart",
+    "local-support",
+    "local-probe",
+    "mlp",
+    "mlp-probe",
+    "deepsets",
+    "deepsets-probe",
+    "deepsets-raw"
+  ],
+  "test_seed": 81203,
+  "sizes": [
+    16,
+    24,
+    32
+  ],
+  "train": 48,
+  "validation": 16,
+  "test": 24,
+  "after": 24,
+  "calls": 4,
+  "shortlist": 8,
+  "teacher_steps": 128,
+  "collect_steps": 2000,
+  "steps": 100000,
+  "epochs": 24,
+  "repeats": 3,
+  "seed": 63849,
+  "probe_steps": 64,
+  "seconds": 0.3,
+  "collect_seconds": 0.1,
+  "teacher_seconds": 0.025,
+  "probe_seconds": 0.003,
+  "bank_counts": {
+    "train": {
+      "16/dense": 48,
+      "16/sparse": 48,
+      "24/dense": 48,
+      "24/sparse": 48,
+      "32/dense": 48,
+      "32/sparse": 48
+    },
+    "validation": {
+      "16/dense": 16,
+      "16/sparse": 16,
+      "24/dense": 16,
+      "24/sparse": 16,
+      "32/dense": 16,
+      "32/sparse": 16
+    },
+    "test": {
+      "16/dense": 24,
+      "16/sparse": 24,
+      "24/dense": 24,
+      "24/sparse": 24,
+      "32/dense": 24,
+      "32/sparse": 24
+    }
+  }
+}

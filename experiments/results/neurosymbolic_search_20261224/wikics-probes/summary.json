@@ -1,0 +1,256 @@
+{
+  "offline": {
+    "test": {
+      "decisions": 105,
+      "informative": 22,
+      "degree": {
+        "successes": 34,
+        "capped_steps": 9588,
+        "changes": 0
+      },
+      "local_support": {
+        "successes": 36,
+        "capped_steps": 9254,
+        "changes": 55
+      },
+      "oracle": {
+        "successes": 38,
+        "capped_steps": 9168,
+        "changes": 23
+      },
+      "models": {
+        "linear": {
+          "successes": 34,
+          "capped_steps": 9588,
+          "changes": 14
+        },
+        "mlp": {
+          "successes": 37,
+          "capped_steps": 9248,
+          "changes": 46
+        },
+        "deepsets": {
+          "successes": 36,
+          "capped_steps": 9363,
+          "changes": 27
+        },
+        "deepsets-raw": {
+          "successes": 36,
+          "capped_steps": 9253,
+          "changes": 91
+        }
+      }
+    }
+  },
+  "online": {
+    "deepsets": {
+      "outcomes": {
+        "sat": 426,
+        "timeout": 6
+      },
+      "seconds": 4.819614776000435,
+      "median_ms": 5.9043914999392655,
+      "hard_trials": 315,
+      "hard_seconds": 3.9784368320015346,
+      "hard_baseline_seconds": 3.9029457539970736,
+      "extra": 0,
+      "lost": 0,
+      "calls": 312,
+      "changes": 78,
+      "guide_seconds": 0.08289786200066374,
+      "probes": 0,
+      "probe_hits": 0,
+      "probe_work": 0,
+      "probe_seconds": 0.0,
+      "steps": 181973
+    },
+    "deepsets-probe": {
+      "outcomes": {
+        "sat": 426,
+        "timeout": 6
+      },
+      "seconds": 4.8770391630002905,
+      "median_ms": 6.031889499922727,
+      "hard_trials": 315,
+      "hard_seconds": 4.028606332000436,
+      "hard_baseline_seconds": 3.9029457539970736,
+      "extra": 0,
+      "lost": 0,
+      "calls": 300,
+      "changes": 81,
+      "guide_seconds": 0.09178138000083891,
+      "probes": 81,
+      "probe_hits": 16,
+      "probe_work": 724,
+      "probe_seconds": 0.03526132700017115,
+      "steps": 204325
+    },
+    "deepsets-raw": {
+      "outcomes": {
+        "sat": 426,
+        "timeout": 6
+      },
+      "seconds": 5.300432392999028,
+      "median_ms": 6.029970999975376,
+      "hard_trials": 315,
+      "hard_seconds": 4.22346898099795,
+      "hard_baseline_seconds": 3.9029457539970736,
+      "extra": 0,
+      "lost": 0,
+      "calls": 309,
+      "changes": 273,
+      "guide_seconds": 0.09185873699766489,
+      "probes": 0,
+      "probe_hits": 0,
+      "probe_work": 0,
+      "probe_seconds": 0.0,
+      "steps": 195728
+    },
+    "degree-jump": {
+      "outcomes": {
+        "sat": 426,
+        "timeout": 6
+      },
+      "seconds": 4.710155910998083,
+      "median_ms": 5.742373500083886,
+      "hard_trials": 315,
+      "hard_seconds": 3.9029457539970736,
+      "hard_baseline_seconds": 3.9029457539970736,
+      "extra": 0,
+      "lost": 0,
+      "calls": 0,
+      "changes": 0,
+      "guide_seconds": 0.0,
+      "probes": 0,
+      "probe_hits": 0,
+      "probe_work": 0,
+      "probe_seconds": 0.0,
+      "steps": 198536
+    },
+    "local-probe": {
+      "outcomes": {
+        "sat": 426,
+        "timeout": 6
+      },
+      "seconds": 4.837785286997814,
+      "median_ms": 6.085514999995212,
+      "hard_trials": 315,
+      "hard_seconds": 4.032862253996882,
+      "hard_baseline_seconds": 3.9029457539970736,
+      "extra": 0,
+      "lost": 0,
+      "calls": 287,
+      "changes": 150,
+      "guide_seconds": 0.03794782200179725,
+      "probes": 150,
+      "probe_hits": 36,
+      "probe_work": 1513,
+      "probe_seconds": 0.0736655020004946,
+      "steps": 202784
+    },
+    "local-support": {
+      "outcomes": {
+        "sat": 426,
+        "timeout": 6
+      },
+      "seconds": 4.884546916998488,
+      "median_ms": 5.997613999966234,
+      "hard_trials": 315,
+      "hard_seconds": 3.99309838999784,
+      "hard_baseline_seconds": 3.9029457539970736,
+      "extra": 0,
+      "lost": 0,
+      "calls": 312,
+      "changes": 153,
+      "guide_seconds": 0.04386794599940913,
+      "probes": 0,
+      "probe_hits": 0,
+      "probe_work": 0,
+      "probe_seconds": 0.0,
+      "steps": 199012
+    },
+    "mlp": {
+      "outcomes": {
+        "sat": 426,
+        "timeout": 6
+      },
+      "seconds": 4.930112203998078,
+      "median_ms": 5.968155500113426,
+      "hard_trials": 315,
+      "hard_seconds": 4.03711384499934,
+      "hard_baseline_seconds": 3.9029457539970736,
+      "extra": 0,
+      "lost": 0,
+      "calls": 309,
+      "changes": 141,
+      "guide_seconds": 0.0769934650036248,
+      "probes": 0,
+      "probe_hits": 0,
+      "probe_work": 0,
+      "probe_seconds": 0.0,
+      "steps": 194288
+    },
+    "mlp-probe": {
+      "outcomes": {
+        "sat": 426,
+        "timeout": 6
+      },
+      "seconds": 5.0123496020005405,
+      "median_ms": 6.04939300001206,
+      "hard_trials": 315,
+      "hard_seconds": 4.054726514000777,
+      "hard_baseline_seconds": 3.9029457539970736,
+      "extra": 0,
+      "lost": 0,
+      "calls": 285,
+      "changes": 135,
+      "guide_seconds": 0.0545419329980632,
+      "probes": 135,
+      "probe_hits": 36,
+      "probe_work": 1212,
+      "probe_seconds": 0.06185073699998611,
+      "steps": 225046
+    },
+    "restart": {
+      "outcomes": {
+        "sat": 429,
+        "timeout": 3
+      },
+      "seconds": 4.223832057999971,
+      "median_ms": 5.855000999872573,
+      "hard_trials": 315,
+      "hard_seconds": 3.365872889001821,
+      "hard_baseline_seconds": 3.9029457539970736,
+      "extra": 6,
+      "lost": 3,
+      "calls": 0,
+      "changes": 0,
+      "guide_seconds": 0.0,
+      "probes": 0,
+      "probe_hits": 0,
+      "probe_work": 0,
+      "probe_seconds": 0.0,
+      "steps": 111903
+    },
+    "support-jump": {
+      "outcomes": {
+        "sat": 432
+      },
+      "seconds": 5.573244070001465,
+      "median_ms": 9.187462999989293,
+      "hard_trials": 315,
+      "hard_seconds": 3.336801297000875,
+      "hard_baseline_seconds": 3.9029457539970736,
+      "extra": 6,
+      "lost": 0,
+      "calls": 0,
+      "changes": 0,
+      "guide_seconds": 0.0,
+      "probes": 0,
+      "probe_hits": 0,
+      "probe_work": 0,
+      "probe_seconds": 0.0,
+      "steps": 57915
+    }
+  }
+}

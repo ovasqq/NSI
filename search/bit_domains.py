@@ -1,6 +1,7 @@
 """Experimental exact DFS over label-local integer bitsets."""
 
 from collections import OrderedDict
+from dataclasses import dataclass
 from functools import lru_cache
 from sys import getsizeof
 from time import perf_counter
@@ -57,12 +58,29 @@ def lazy_support_order(candidates, degrees, priority):
         yield from sorted((item for item in candidates if item != first), key=priority)
 
 
-def bit_search(space, index, args, *, backjump=False, degree_order=False, lazy_order=False, memoize=False):
+@dataclass(frozen=True, slots=True)
+class BitDecision:
+    """Snapshot before choosing an image for a symbolic DFS variable."""
+
+    vertex: int
+    active: int
+    adjacent: int
+    domains: tuple[int, ...]
+    prefix: tuple[int, ...]
+    candidates: tuple[int, ...]
+    steps: int
+
+
+def bit_search(space, index, args, *, backjump=False, degree_order=False, lazy_order=False, memoize=False,
+               guide=None, forced_branch=None):
     """Find one embedding or exhaust the exact forward-checking search.
 
     With backjumping, each domain records the assignments that removed values.
     A failed subtree can skip sibling candidates if its conflict excludes the
     current variable. A timeout never returns a conflict to its parent.
+
+    A guide can promote one valid image or try a bounded, exact probe. A forced
+    replay accepts a snapshot from the same search space and visits one branch.
     """
     started = perf_counter()
     deadline = None if args.seconds is None else started + args.seconds
@@ -73,19 +91,47 @@ def bit_search(space, index, args, *, backjump=False, degree_order=False, lazy_o
     neighbors = [sum(variable_bits[v] for v in row) for row in query.adj_set]
     graph_neighbors = index.neighbors
     positions = index.positions
-    root = [pack_positions([positions[v] for v in row]) for row in space.cand_set]
+    if forced_branch is None:
+        root = [pack_positions([positions[v] for v in row]) for row in space.cand_set]
+        mapping = [-1] * query.n
+        active_root = (1 << query.n) - 1
+        forced = None
+    else:
+        decision, image = forced_branch
+        if image not in decision.candidates:
+            raise ValueError('A forced branch must use an existing candidate')
+        root = list(decision.domains)
+        mapping = list(decision.prefix)
+        active_root = decision.active
+        forced = decision.vertex, image, 1 << positions[image]
     memo = OrderedDict() if memoize else None
     # Domains only shrink. Charge a full root-sized state even when masks are shared.
     memo_capacity = 0
     if memoize:
         state_bytes = 256 + sum(8 + getsizeof(mask) for mask in root)
         memo_capacity = min(4096, 8 * 1024**2 // state_bytes)
-    mapping = [-1] * query.n
     steps = jumps = skipped = memo_hits = 0
     all_variables = (1 << query.n) - 1
     outcome = "unsat"
 
-    def visit(active, domains, causes):
+    def guided_probe(decision, image):
+        nonlocal steps
+        probe_seconds = guide.probe_seconds
+        probe_steps = guide.probe_steps
+        if deadline is not None:
+            probe_seconds = min(probe_seconds, deadline - perf_counter())
+        if args.budget is not None:
+            probe_steps = min(probe_steps, args.budget - steps)
+        if probe_steps <= 0 or probe_seconds <= 0:
+            return None
+        limits = SimpleNamespace(seconds=probe_seconds, budget=probe_steps)
+        probe = bit_search(space, index, limits, backjump=backjump, degree_order=degree_order,
+                           forced_branch=(decision, image))
+        steps += probe['steps']
+        guide.record_probe(probe)
+        return probe['embedding']
+
+    def visit(active, domains, causes, forced=None):
         nonlocal steps, jumps, skipped, memo_hits, outcome
         remaining = list(bit_positions(active))
         if memo_capacity:
@@ -96,12 +142,18 @@ def bit_search(space, index, args, *, backjump=False, degree_order=False, lazy_o
                 # The proof is independent of the old prefix. In the new prefix,
                 # every assigned variable is a conservative explanation.
                 return all_variables ^ active if backjump else 0
-        vertex = min(remaining, key=lambda u: (domains[u].bit_count(), -(neighbors[u] & active).bit_count(), u))
+        if forced is None:
+            vertex = min(remaining, key=lambda u: (domains[u].bit_count(), -(neighbors[u] & active).bit_count(), u))
+        else:
+            vertex = forced[0]
         variable_bit = variable_bits[vertex]
         adjacent = neighbors[vertex] & active
         label = labels[vertex]
         images = index.images[label]
-        candidates = [(images[position], 1 << position) for position in bit_positions(domains[vertex])]
+        if forced is None:
+            candidates = [(images[position], 1 << position) for position in bit_positions(domains[vertex])]
+        else:
+            candidates = [(forced[1], forced[2])]
         ordered = candidates
         if len(candidates) > 1 and adjacent:
             if degree_order:
@@ -119,6 +171,24 @@ def bit_search(space, index, args, *, backjump=False, degree_order=False, lazy_o
                     ordered = lazy_support_order(candidates, index.degrees, priority)
                 else:
                     candidates.sort(key=priority)
+
+            if guide is not None and guide.eligible(steps, len(remaining), len(candidates)):
+                decision = BitDecision(vertex, active, adjacent, tuple(domains),
+                                       tuple(-1 if active & bit else v for bit, v in zip(variable_bits, mapping)),
+                                       tuple(image for image, _ in candidates), steps)
+                preferred = guide.choose(decision)
+                if preferred is not None and preferred != candidates[0][0]:
+                    offset = next((i for i, (image, _) in enumerate(candidates) if image == preferred), None)
+                    if offset is None:
+                        raise ValueError('A guide must choose an existing candidate')
+                    if getattr(guide, 'probe_steps', 0):
+                        embedding = guided_probe(decision, preferred)
+                        if embedding is not None:
+                            mapping[:] = embedding
+                            outcome = 'sat'
+                            return None
+                    else:
+                        ordered = [candidates[offset], *candidates[:offset], *candidates[offset + 1:]]
 
         failures = causes[vertex] if backjump else 0
         remaining.remove(vertex)
@@ -169,8 +239,8 @@ def bit_search(space, index, args, *, backjump=False, degree_order=False, lazy_o
 
     if not query.n:
         outcome = "sat"
-    elif all(root):
-        visit(all_variables, root, [0] * query.n if backjump else None)
+    elif all(root if forced is None else (root[u] for u in bit_positions(active_root))):
+        visit(active_root, root, [0] * query.n if backjump else None, forced)
     seconds = perf_counter() - started
     if outcome == "unsat" and args.seconds is not None and seconds >= args.seconds:
         outcome = "timeout"

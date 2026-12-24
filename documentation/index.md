@@ -50,6 +50,7 @@
 
 ## Сравнения между графами
 
+- [Обучаемое управление точным поиском вложения](experiments/comparison/neurosymbolic-search-guide.md)
 - [CPU-пилоты поиска первого вложения на WikiCS и Classic](experiments/comparison/cpu-search-research.md)
 - [Графовый энкодер и декодер полного вложения на WikiCS и DBLP‑64](experiments/comparison/graph-completion-results.md)
 - [Аудит базовой линии NeuGN на WikiCS и LastFM](experiments/comparison/neugn-paper-baseline-audit.md)

@@ -1,0 +1,262 @@
+{
+  "modes": {
+    "cpp": {
+      "trials": 180,
+      "outcomes": {
+        "unsat": 66,
+        "sat": 42,
+        "timeout": 72
+      },
+      "mean_capped_ms": 64.90776563887952,
+      "p95_capped_ms": 130.0,
+      "counter_trials": 0,
+      "steps": 0,
+      "probes": 0,
+      "gate_calls": 0,
+      "checks": 0,
+      "cuts": 0,
+      "gate_seconds": 0,
+      "decision_seconds": 0.0,
+      "check_seconds": 0,
+      "rank_calls": 0,
+      "rank_seconds": 0,
+      "local_calls": 0,
+      "local_cuts": 0,
+      "full_calls": 0,
+      "full_cuts": 0,
+      "engines": {
+        "cpp": 180
+      }
+    },
+    "cpp-hall": {
+      "trials": 180,
+      "outcomes": {
+        "unsat": 68,
+        "sat": 41,
+        "timeout": 71
+      },
+      "mean_capped_ms": 62.71828331110837,
+      "p95_capped_ms": 130.0,
+      "counter_trials": 0,
+      "steps": 0,
+      "probes": 0,
+      "gate_calls": 0,
+      "checks": 0,
+      "cuts": 0,
+      "gate_seconds": 0,
+      "decision_seconds": 0.0,
+      "check_seconds": 0,
+      "rank_calls": 0,
+      "rank_seconds": 0,
+      "local_calls": 0,
+      "local_cuts": 0,
+      "full_calls": 0,
+      "full_cuts": 0,
+      "engines": {
+        "cpp-hall": 180
+      }
+    },
+    "learned": {
+      "trials": 180,
+      "outcomes": {
+        "unsat": 76,
+        "sat": 49,
+        "timeout": 55
+      },
+      "mean_capped_ms": 54.39970558334295,
+      "p95_capped_ms": 130.0,
+      "counter_trials": 0,
+      "steps": 0,
+      "probes": 0,
+      "gate_calls": 0,
+      "checks": 0,
+      "cuts": 0,
+      "gate_seconds": 0,
+      "decision_seconds": 0.15036870399671898,
+      "check_seconds": 0,
+      "rank_calls": 0,
+      "rank_seconds": 0,
+      "local_calls": 0,
+      "local_cuts": 0,
+      "full_calls": 0,
+      "full_cuts": 0,
+      "engines": {
+        "pathlad": 70,
+        "cpp-hall": 110
+      }
+    },
+    "learned-raw": {
+      "trials": 180,
+      "outcomes": {
+        "unsat": 76,
+        "sat": 50,
+        "timeout": 54
+      },
+      "mean_capped_ms": 54.12645130555433,
+      "p95_capped_ms": 130.0,
+      "counter_trials": 0,
+      "steps": 0,
+      "probes": 0,
+      "gate_calls": 0,
+      "checks": 0,
+      "cuts": 0,
+      "gate_seconds": 0,
+      "decision_seconds": 0.14175450500260922,
+      "check_seconds": 0,
+      "rank_calls": 0,
+      "rank_seconds": 0,
+      "local_calls": 0,
+      "local_cuts": 0,
+      "full_calls": 0,
+      "full_cuts": 0,
+      "engines": {
+        "pathlad": 70,
+        "cpp-hall": 110
+      }
+    },
+    "pathlad": {
+      "trials": 180,
+      "outcomes": {
+        "unsat": 66,
+        "sat": 39,
+        "timeout": 75
+      },
+      "mean_capped_ms": 70.16124251667861,
+      "p95_capped_ms": 130.0,
+      "counter_trials": 0,
+      "steps": 0,
+      "probes": 0,
+      "gate_calls": 0,
+      "checks": 0,
+      "cuts": 0,
+      "gate_seconds": 0,
+      "decision_seconds": 0.0,
+      "check_seconds": 0,
+      "rank_calls": 0,
+      "rank_seconds": 0,
+      "local_calls": 0,
+      "local_cuts": 0,
+      "full_calls": 0,
+      "full_cuts": 0,
+      "engines": {
+        "pathlad": 180
+      }
+    }
+  },
+  "paired": {
+    "learned_vs_cpp": {
+      "queries": 90,
+      "matched_trials": 180,
+      "gained": 20,
+      "lost": 3,
+      "mean_ms_saved": 10.508060055536589,
+      "ci95_ms_saved": [
+        3.774148004844892,
+        18.285969505696237
+      ],
+      "median_fms_ratio": null
+    },
+    "learned_vs_cpp-hall": {
+      "queries": 90,
+      "matched_trials": 180,
+      "gained": 19,
+      "lost": 3,
+      "mean_ms_saved": 8.318577727765437,
+      "ci95_ms_saved": [
+        2.081983876519459,
+        15.609142914715687
+      ],
+      "median_fms_ratio": null
+    },
+    "learned_vs_pathlad": {
+      "queries": 90,
+      "matched_trials": 180,
+      "gained": 26,
+      "lost": 6,
+      "mean_ms_saved": 15.76153693333567,
+      "ci95_ms_saved": [
+        7.279263126665543,
+        24.62947834777776
+      ],
+      "median_fms_ratio": null
+    },
+    "learned-raw_vs_cpp": {
+      "queries": 90,
+      "matched_trials": 180,
+      "gained": 20,
+      "lost": 2,
+      "mean_ms_saved": 10.7813143333252,
+      "ci95_ms_saved": [
+        4.039408688358993,
+        18.629651771384456
+      ],
+      "median_fms_ratio": null
+    },
+    "learned-raw_vs_cpp-hall": {
+      "queries": 90,
+      "matched_trials": 180,
+      "gained": 19,
+      "lost": 2,
+      "mean_ms_saved": 8.591832005554048,
+      "ci95_ms_saved": [
+        2.2863071972069444,
+        16.039527677215055
+      ],
+      "median_fms_ratio": null
+    },
+    "learned-raw_vs_pathlad": {
+      "queries": 90,
+      "matched_trials": 180,
+      "gained": 27,
+      "lost": 6,
+      "mean_ms_saved": 16.03479121112428,
+      "ci95_ms_saved": [
+        7.552951315681083,
+        24.944802883229652
+      ],
+      "median_fms_ratio": null
+    }
+  },
+  "calibration": {
+    "fallback": "cpp-hall",
+    "margin": 0.0,
+    "trace": [
+      0.6016324162483215,
+      0.5898547768592834,
+      0.535663902759552,
+      0.5092388987541199,
+      0.5042954087257385,
+      0.506900429725647,
+      0.5004175305366516,
+      0.4991256892681122,
+      0.4997884929180145,
+      0.49943673610687256,
+      0.4978427588939667,
+      0.500259518623352,
+      0.49522751569747925,
+      0.4955817461013794,
+      0.500167191028595,
+      0.4946475028991699,
+      0.492786705493927,
+      0.49629148840904236,
+      0.4943281412124634,
+      0.4915492534637451,
+      0.49200037121772766,
+      0.4951135516166687,
+      0.49486374855041504,
+      0.49193593859672546,
+      0.49464890360832214,
+      0.4915931820869446,
+      0.4912969172000885,
+      0.49138322472572327,
+      0.4951283633708954,
+      0.49191200733184814,
+      0.4907493591308594,
+      0.48989593982696533,
+      0.4900948703289032,
+      0.4889930784702301,
+      0.49047714471817017,
+      0.48927709460258484
+    ]
+  }
+}

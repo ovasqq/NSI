@@ -1,0 +1,264 @@
+{
+  "offline": {
+    "train": {
+      "decisions": 186,
+      "informative": 57,
+      "degree": {
+        "successes": 64,
+        "capped_steps": 16453,
+        "changes": 0
+      },
+      "local_support": {
+        "successes": 77,
+        "capped_steps": 15059,
+        "changes": 83
+      },
+      "oracle": {
+        "successes": 80,
+        "capped_steps": 14727,
+        "changes": 41
+      },
+      "models": {
+        "linear": {
+          "successes": 75,
+          "capped_steps": 15305,
+          "changes": 24
+        },
+        "mlp": {
+          "successes": 78,
+          "capped_steps": 14961,
+          "changes": 79
+        },
+        "deepsets": {
+          "successes": 77,
+          "capped_steps": 15059,
+          "changes": 37
+        },
+        "deepsets-raw": {
+          "successes": 77,
+          "capped_steps": 15061,
+          "changes": 151
+        }
+      }
+    },
+    "validation": {
+      "decisions": 67,
+      "informative": 16,
+      "degree": {
+        "successes": 23,
+        "capped_steps": 5949,
+        "changes": 0
+      },
+      "local_support": {
+        "successes": 26,
+        "capped_steps": 5642,
+        "changes": 26
+      },
+      "oracle": {
+        "successes": 26,
+        "capped_steps": 5606,
+        "changes": 19
+      },
+      "models": {
+        "linear": {
+          "successes": 25,
+          "capped_steps": 5714,
+          "changes": 10
+        },
+        "mlp": {
+          "successes": 25,
+          "capped_steps": 5714,
+          "changes": 19
+        },
+        "deepsets": {
+          "successes": 25,
+          "capped_steps": 5722,
+          "changes": 11
+        },
+        "deepsets-raw": {
+          "successes": 25,
+          "capped_steps": 5729,
+          "changes": 58
+        }
+      }
+    },
+    "test": {
+      "decisions": 82,
+      "informative": 22,
+      "degree": {
+        "successes": 33,
+        "capped_steps": 6698,
+        "changes": 0
+      },
+      "local_support": {
+        "successes": 36,
+        "capped_steps": 6367,
+        "changes": 43
+      },
+      "oracle": {
+        "successes": 37,
+        "capped_steps": 6249,
+        "changes": 24
+      },
+      "models": {
+        "linear": {
+          "successes": 33,
+          "capped_steps": 6698,
+          "changes": 11
+        },
+        "mlp": {
+          "successes": 36,
+          "capped_steps": 6364,
+          "changes": 34
+        },
+        "deepsets": {
+          "successes": 35,
+          "capped_steps": 6482,
+          "changes": 12
+        },
+        "deepsets-raw": {
+          "successes": 37,
+          "capped_steps": 6251,
+          "changes": 67
+        }
+      }
+    }
+  },
+  "online": {
+    "deepsets": {
+      "outcomes": {
+        "sat": 429,
+        "timeout": 3
+      },
+      "seconds": 4.117447721001554,
+      "median_ms": 5.320549999964896,
+      "hard_trials": 291,
+      "hard_seconds": 3.4783764610008348,
+      "hard_baseline_seconds": 3.279449528999976,
+      "extra": 0,
+      "lost": 0,
+      "calls": 246,
+      "changes": 33,
+      "guide_seconds": 0.06370158900017486,
+      "steps": 148186
+    },
+    "deepsets-raw": {
+      "outcomes": {
+        "sat": 429,
+        "timeout": 3
+      },
+      "seconds": 3.955296467998096,
+      "median_ms": 5.403691999958937,
+      "hard_trials": 291,
+      "hard_seconds": 3.3296819769986996,
+      "hard_baseline_seconds": 3.279449528999976,
+      "extra": 0,
+      "lost": 0,
+      "calls": 240,
+      "changes": 192,
+      "guide_seconds": 0.07170669999823076,
+      "steps": 174648
+    },
+    "degree-jump": {
+      "outcomes": {
+        "sat": 429,
+        "timeout": 3
+      },
+      "seconds": 3.9039722059992528,
+      "median_ms": 5.17296099997111,
+      "hard_trials": 291,
+      "hard_seconds": 3.279449528999976,
+      "hard_baseline_seconds": 3.279449528999976,
+      "extra": 0,
+      "lost": 0,
+      "calls": 0,
+      "changes": 0,
+      "guide_seconds": 0.0,
+      "steps": 149641
+    },
+    "linear": {
+      "outcomes": {
+        "sat": 428,
+        "timeout": 4
+      },
+      "seconds": 4.343712767000397,
+      "median_ms": 5.365180999888253,
+      "hard_trials": 291,
+      "hard_seconds": 3.707131351000271,
+      "hard_baseline_seconds": 3.279449528999976,
+      "extra": 0,
+      "lost": 1,
+      "calls": 246,
+      "changes": 30,
+      "guide_seconds": 0.047642230999144886,
+      "steps": 166493
+    },
+    "local-support": {
+      "outcomes": {
+        "sat": 429,
+        "timeout": 3
+      },
+      "seconds": 3.9039079419999325,
+      "median_ms": 5.414576000021043,
+      "hard_trials": 291,
+      "hard_seconds": 3.27970290400026,
+      "hard_baseline_seconds": 3.279449528999976,
+      "extra": 0,
+      "lost": 0,
+      "calls": 240,
+      "changes": 111,
+      "guide_seconds": 0.031191510999633465,
+      "steps": 166822
+    },
+    "mlp": {
+      "outcomes": {
+        "sat": 429,
+        "timeout": 3
+      },
+      "seconds": 3.9487275659996612,
+      "median_ms": 5.313898500048708,
+      "hard_trials": 291,
+      "hard_seconds": 3.3350151029999324,
+      "hard_baseline_seconds": 3.279449528999976,
+      "extra": 0,
+      "lost": 0,
+      "calls": 246,
+      "changes": 96,
+      "guide_seconds": 0.058042847000479014,
+      "steps": 152005
+    },
+    "restart": {
+      "outcomes": {
+        "sat": 432
+      },
+      "seconds": 2.9562420730010217,
+      "median_ms": 5.24479099999553,
+      "hard_trials": 291,
+      "hard_seconds": 2.297375420999515,
+      "hard_baseline_seconds": 3.279449528999976,
+      "extra": 3,
+      "lost": 0,
+      "calls": 0,
+      "changes": 0,
+      "guide_seconds": 0.0,
+      "steps": 27129
+    },
+    "support-jump": {
+      "outcomes": {
+        "sat": 429,
+        "timeout": 3
+      },
+      "seconds": 5.4267390100008015,
+      "median_ms": 8.399007000207348,
+      "hard_trials": 291,
+      "hard_seconds": 4.287437872999362,
+      "hard_baseline_seconds": 3.279449528999976,
+      "extra": 3,
+      "lost": 3,
+      "calls": 0,
+      "changes": 0,
+      "guide_seconds": 0.0,
+      "steps": 156019
+    }
+  }
+}
