@@ -69,10 +69,14 @@ class StepPolicy:
 
     @torch.inference_mode()
     def __call__(self, problem, mapping, broken, pivots, available, vertex_limit, image_limit):
+        return self.ranked(problem, mapping, broken, pivots, available, vertex_limit, image_limit)
+
+    @torch.inference_mode()
+    def ranked(self, problem, mapping, broken, pivots, available, vertex_limit, image_limit, *, vertex=None):
         row = move_row(problem, mapping, broken, pivots, available)
         nodes, contexts = self.model.contexts(self.vectors, features([row], self.keys.device))
         logits = self.model.vertex(nodes[0]).squeeze(-1).tolist()
-        vertices = sorted(available, key=lambda u: (-logits[u], u))[:vertex_limit]
+        vertices = [vertex] if vertex is not None else sorted(available, key=lambda u: (-logits[u], u))[:vertex_limit]
         ranked = []
         for u in vertices:
             domain = torch.tensor(sorted(available[u]), device=self.keys.device)

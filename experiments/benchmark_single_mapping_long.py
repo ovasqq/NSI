@@ -1,0 +1,131 @@
+"""Train WikiCS size-32 policies for a long schedule and audit both move heads."""
+
+import argparse
+from collections import defaultdict
+import json
+from pathlib import Path
+from random import Random
+from time import perf_counter
+
+import torch
+
+from data.loaders import load
+from experiments.benchmark_embedding_repair import banks, fingerprint, store_rows
+from experiments.benchmark_state_value import write_json
+from experiments.single_mapping_long_data import wide_step_data
+from experiments.single_mapping_long_eval import component_rows, controlled_rows, summarize
+from experiments.single_mapping_long_fit import atomic_save, fit_stage, load_tensor, make_banks, model_for
+from models.embedding_repair import pretrain_vectors
+from models.single_mapping import StartPolicy, StepPolicy
+from search.nlf_index import NLFIndex
+
+
+def run(args):
+    torch.set_num_threads(1)
+    graph = load("wikics")
+    graph_id = fingerprint(graph)
+    vocab = int(graph.labels.max()) + 1
+    nlf = NLFIndex(graph)
+    splits = {name: [] for name in ("train", "validation", "test")}
+    args.sizes = (32,)
+    for split, case in banks(graph, args):
+        splits[split].append(case)
+    split_ids = {split: [case.key for case in cases] for split, cases in splits.items()}
+    all_ids = [qid for ids in split_ids.values() for qid in ids]
+    if len(all_ids) != len(set(all_ids)):
+        raise AssertionError("Overlapping query splits")
+    milestones = sorted({args.epochs, *(n for n in args.milestones if n <= args.epochs)})
+    settings = {k: v for k, v in vars(args).items() if k not in ("resume", "out")}
+    settings.update(graph_id=graph_id, split_ids=split_ids, milestones=milestones)
+    settings = json.loads(json.dumps(settings))
+    if args.resume:
+        if json.loads((args.out / "settings.json").read_text()) != settings:
+            raise ValueError("Resume requires the same settings, target graph and query splits")
+        if (args.out / "summary.json").exists():
+            raise ValueError("Evaluation already completed")
+    else:
+        args.out.mkdir(parents=True, exist_ok=False)
+        write_json(args.out / "settings.json", settings)
+    target_path = args.out / "vectors.pt"
+    if not target_path.exists():
+        started = perf_counter()
+        vectors, trajectory = pretrain_vectors(graph, args.pretrain_steps, args.seed,
+                                               width=args.vector_width, device=args.device)
+        write_json(args.out / "vectors.json", dict(loss=trajectory, seconds=perf_counter()-started))
+        atomic_save(vectors.cpu(), target_path)
+    vectors = load_tensor(target_path, args.device)
+    if tuple(vectors.shape) != (graph.n, args.vector_width) or not torch.isfinite(vectors).all():
+        raise ValueError("Invalid target embeddings")
+    best_epochs = {}
+    for name in ("start", "step"):
+        torch.manual_seed(args.seed)
+        model = model_for(vocab, args, name).to(args.device)
+        tensors = make_banks(name, splits, nlf, args, vectors, vocab, args.out / "start-best.pt", wide_step_data)
+        best_epochs[name] = fit_stage(name, model, vectors, tensors, args, milestones)
+        del model, tensors
+
+    starts, steps = {"heur": None}, {"heur": None}
+    snapshots = {f"e{n}": f"epoch-{n}" for n in milestones if n != args.epochs}
+    snapshots.update(best="best", last=f"epoch-{args.epochs}")
+    for name, collection, wrapper in (("start", starts, StartPolicy), ("step", steps, StepPolicy)):
+        for tag, file in snapshots.items():
+            model = model_for(vocab, args, name)
+            model.load_state_dict(load_tensor(args.out / f"{name}-{file}.pt"))
+            collection[tag] = wrapper(model, vectors.cpu())
+    positive = [c for c in splits["test"] if c.origin]
+    audit = Random(args.test_seed+19).sample(positive, min(len(positive), args.audit_queries))
+    known = defaultdict(set, {case.key: {case.origin} for case in positive})
+    rows = []
+    for row in component_rows(splits["test"], nlf, args, starts, steps):
+        rows.append(row)
+    print(f"Finished {len(rows)} natural-start trials", flush=True)
+    for row in controlled_rows(audit, nlf, args, steps):
+        rows.append(row)
+    keys = {(r["cohort"], r["query"], r["repeat"], r["mode"]) for r in rows}
+    if len(keys) != len(rows) or any(r["steps"] > r["budget"] for r in rows):
+        raise AssertionError("Duplicate trials or invalid assignment budgets")
+    report = summarize(rows, known)
+    store_rows(args.out / "records.jsonl.gz", rows)
+    store_rows(args.out / "reference-bank.jsonl.gz",
+               (dict(query=k, embeddings=sorted(v)) for k, v in known.items()))
+    summary_path = args.out / "summary.json"
+    temporary = summary_path.with_suffix(".tmp")
+    write_json(temporary, dict(best_epochs=best_epochs, cohorts=report, trials=len(rows),
+                               audit_ids=[case.key for case in audit]))
+    temporary.replace(summary_path)
+    print(f"Finished {len(rows)} trials. Results in {args.out}", flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--device", default="cpu")
+    parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--distances", type=int, nargs="+", default=(1, 3, 6, 12, 20, 28))
+    parser.add_argument("--milestones", type=int, nargs="+", default=(12, 50, 100, 250, 500, 1000))
+    parser.add_argument("--seconds", type=float, default=.5)
+    parser.add_argument("--teacher-seconds", type=float, default=.3)
+    parser.add_argument("--audit-seconds", type=float, default=.15)
+    parser.add_argument("--lr", type=float, default=.0005)
+    for name, default in dict(train=240, validation=48, test=72, edited_train=0, edited_validation=0, edited=24,
+                              added_edges=6, seed=78461, test_seed=93451, width=64, vector_width=128,
+                              pivots=3, copies=2, epochs=1000, batch=128, samples_per_epoch=1024,
+                              validate_every=25, pretrain_steps=320, teacher_steps=768, teacher_beam=6,
+                              beam=2, steps=4096, audit_steps=256, audit_queries=12, repeats=1).items():
+        parser.add_argument(f"--{name.replace('_', '-')}", type=int, default=default)
+    args = parser.parse_args()
+    if not (0 < args.pivots < 32 and 0 < min(args.distances) <= max(args.distances) <= 32-args.pivots
+            and len(set(args.distances)) == len(args.distances)
+            and args.width >= 16 and args.width % 4 == 0 and args.vector_width >= 16
+            and min(args.train, args.validation, args.test, args.added_edges, args.copies, args.epochs,
+                    args.batch, args.validate_every, args.pretrain_steps, args.teacher_steps,
+                    args.teacher_beam, args.beam, args.steps, args.audit_steps, args.repeats,
+                    args.audit_seconds, args.seconds, args.teacher_seconds, args.lr, *args.milestones) > 0
+            and min(args.edited_train, args.edited_validation, args.edited, args.audit_queries,
+                    args.samples_per_epoch, args.seed, args.test_seed) >= 0):
+        parser.error("Invalid sizes, distances, model widths or budgets")
+    run(args)
+
+
+if __name__ == "__main__":
+    main()
