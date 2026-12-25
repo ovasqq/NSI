@@ -44,8 +44,6 @@ data/loaders.py ─► train/dataset.py (блуждание → Q → эйлер
 | [oracle-probability-cost-ranking.md](../experiments/hamster/oracle-probability-cost-ranking.md) | Оракульный эксперимент (этап 4, go/no-go): истинные p/c, что и как сделано, результаты и вердикт |
 | [query-vertex-order-ablation.md](../experiments/hamster/query-vertex-order-ablation.md) | Замер порядка φ (этап 4b): есть ли запас в выборе порядка вершин (GQL/RI/случайный) |
 | [inductive-candidate-scoring-design.md](../research/inductive-candidate-scoring-design.md), [inductive-candidate-scoring-and-rewired.md](../experiments/hamster/inductive-candidate-scoring-and-rewired.md) | Идея 2 (индуктивный скоринг): дизайн и результаты (Hamster, глубина, перенос на rewired) |
-| [neugn-reproduction-brief.md](../archive/presentations/neugn-reproduction-brief.md) | Итог для презентации: воспроизведение NeuGN |
-| [probability-cost-ranking-brief.md](../archive/presentations/probability-cost-ranking-brief.md) | Итог для презентации: ранжирование по p/c без дообучения (отрицательный результат) |
 | [pyproject.toml](../../pyproject.toml) | Зависимости и настройки pytest (`pythonpath = ["."]`, поэтому импорты вида `from search.graph import Graph`) |
 | `.gitignore` | Исключает `.venv/`, `data/raw/`, `checkpoints/`, `experiments/logs/` |
 
