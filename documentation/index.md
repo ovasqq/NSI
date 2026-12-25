@@ -99,8 +99,3 @@
 - [Ход работ, часть 2](archive/project-log/2026-10-29-query-protocol-and-neugn-reproduction.md)
 - [Ход работ, часть 3](archive/project-log/2026-10-30-probability-cost-ranking.md)
 - [Синк 16–22 ноября 2026 · NeuGN и символьные отсечения](archive/project-log/2026-11-16-to-22-neugn-and-symbolic-pruning.md)
-
-## Материалы презентаций
-
-- [Бриф для презентации, часть 1: воспроизведение NeuGN](archive/presentations/neugn-reproduction-brief.md)
-- [Бриф для презентации, часть 2: ранжирование по p/c без дообучения](archive/presentations/probability-cost-ranking-brief.md)
