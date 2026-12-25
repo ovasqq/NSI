@@ -91,6 +91,14 @@ def summarize(rows, known):
             stats.update(median_fms=median(found) if found else None, common_sat=len(common),
                          paired_fms=sum(a for a, _ in common), heuristic_fms=sum(b for _, b in common),
                          median_start_distance=median(distances) if distances else None)
+            if name.startswith("step/"):
+                repair = [r for r in own if r["start_violations"]]
+                common_repair = [(r["fms"], b["fms"]) for r in repair if r["fms"] is not None
+                                 and (b := base.get((r["query"], r["repeat"]))) and b["fms"] is not None]
+                stats.update(repair_trials=len(repair), repaired=sum(r["fms"] is not None for r in repair),
+                             common_repaired=len(common_repair),
+                             median_repair_fms_delta=median(a - b for a, b in common_repair)
+                             if common_repair else None)
             if name.startswith("controlled/"):
                 stats["actual_edits"] = dict(Counter(r["actual_edits"] for r in own))
                 for key in ("vertex_hit", "forced_image_hit", "inverse_hit", "first_hits_inverse"):

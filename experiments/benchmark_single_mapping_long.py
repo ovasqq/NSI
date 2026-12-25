@@ -2,6 +2,7 @@
 
 import argparse
 from collections import defaultdict
+from hashlib import file_digest
 import json
 from pathlib import Path
 from random import Random
@@ -16,11 +17,18 @@ from experiments.benchmark_embedding_repair import banks, fingerprint, store_row
 from experiments.benchmark_state_value import write_json
 from experiments.single_mapping_long_data import wide_step_data
 from experiments.single_mapping_long_eval import component_rows, controlled_rows, summarize
-from experiments.single_mapping_long_fit import atomic_save, fit_stage, load_tensor, make_banks, model_for
+from experiments.single_mapping_long_fit import (
+    atomic_save, fit_stage, load_policy, load_tensor, make_banks, model_for,
+)
 from experiments.single_mapping_online_data import OnlineQueries, query_hash
 from models.embedding_repair import pretrain_vectors
 from models.single_mapping import StartPolicy, StepPolicy
 from search.nlf_index import NLFIndex
+
+
+def file_sha256(path):
+    with path.open("rb") as stream:
+        return file_digest(stream, "sha256").hexdigest()
 
 
 def run(args):
@@ -38,7 +46,8 @@ def run(args):
     if len(all_ids) != len(set(all_ids)):
         raise AssertionError("Overlapping query splits")
     milestones = sorted({args.epochs, *(n for n in args.milestones if n <= args.epochs)})
-    settings = {k: v for k, v in vars(args).items() if k not in ("resume", "out")}
+    settings = {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()
+                if k not in ("resume", "out") and v is not None}
     settings.update(graph_id=graph_id, split_ids=split_ids, milestones=milestones)
     if args.online:
         heldout = {name: sorted({query_hash(case.query) for case in splits[name]})
@@ -46,6 +55,23 @@ def run(args):
         settings["heldout_wl"] = heldout
         settings["networkx"] = nx.__version__
     settings = json.loads(json.dumps(settings))
+    vector_source = args.vectors_from
+    if args.bank_from:
+        source = json.loads((args.bank_from / "settings.json").read_text())
+        bank_keys = ("graph_id", "split_ids", "seed", "distances", "pivots", "copies",
+                     "teacher_steps", "teacher_seconds", "teacher_beam")
+        if source.get("online") or any(source[k] != settings[k] for k in bank_keys):
+            raise ValueError("Cached banks require a fixed run with the same graph, splits and teacher settings")
+        settings["bank_sha256"] = {
+            name: file_sha256(args.bank_from / f"{name}-data.pt") for name in ("start", "step")
+        }
+        if vector_source is None and source["vector_width"] == args.vector_width:
+            vector_source = args.bank_from
+    if vector_source is not None:
+        source = json.loads((vector_source / "settings.json").read_text())
+        if source["graph_id"] != graph_id or source["vector_width"] != args.vector_width:
+            raise ValueError("Initial vectors must match the target graph and requested dimension")
+        settings["initial_vectors_sha256"] = file_sha256(vector_source / "vectors.pt")
     if args.resume:
         if json.loads((args.out / "settings.json").read_text()) != settings:
             raise ValueError("Resume requires the same settings, target graph and query splits")
@@ -57,9 +83,14 @@ def run(args):
     target_path = args.out / "vectors.pt"
     if not target_path.exists():
         started = perf_counter()
-        vectors, trajectory = pretrain_vectors(graph, args.pretrain_steps, args.seed,
-                                               width=args.vector_width, device=args.device)
-        write_json(args.out / "vectors.json", dict(loss=trajectory, seconds=perf_counter()-started))
+        if vector_source is None:
+            vectors, trajectory = pretrain_vectors(graph, args.pretrain_steps, args.seed,
+                                                   width=args.vector_width, device=args.device)
+            write_json(args.out / "vectors.json", dict(loss=trajectory, seconds=perf_counter()-started))
+        else:
+            vectors = load_tensor(vector_source / "vectors.pt")
+            write_json(args.out / "vectors.json", dict(source=str(vector_source),
+                                                       seconds=perf_counter()-started))
         atomic_save(vectors.cpu(), target_path)
     vectors = load_tensor(target_path, args.device)
     if tuple(vectors.shape) != (graph.n, args.vector_width) or not torch.isfinite(vectors).all():
@@ -76,10 +107,10 @@ def run(args):
             starter = None
             if name == "step":
                 frozen_start = model_for(vocab, args, "start")
-                frozen_start.load_state_dict(load_tensor(args.out / "start-best.pt"))
-                starter = StartPolicy(frozen_start, vectors.cpu())
+                starter = load_policy(args.out / "start-best.pt", frozen_start, vectors, StartPolicy)
             source = OnlineQueries(name, nlf, args, reserved, starter)
-        best_epochs[name] = fit_stage(name, model, vectors, tensors, args, milestones, online=source)
+        best_epochs[name] = fit_stage(name, model, vectors, tensors, args, milestones, online=source,
+                                      embedding_lr=args.embedding_lr)
         if source is not None:
             history[name] = source.history
             reserved.update(key for row in source.history for key in row["query_hashes"])
@@ -94,8 +125,7 @@ def run(args):
     for name, collection, wrapper in (("start", starts, StartPolicy), ("step", steps, StepPolicy)):
         for tag, file in snapshots.items():
             model = model_for(vocab, args, name)
-            model.load_state_dict(load_tensor(args.out / f"{name}-{file}.pt"))
-            collection[tag] = wrapper(model, vectors.cpu())
+            collection[tag] = load_policy(args.out / f"{name}-{file}.pt", model, vectors, wrapper)
     positive = [c for c in splits["test"] if c.origin]
     audit = Random(args.test_seed+19).sample(positive, min(len(positive), args.audit_queries))
     known = defaultdict(set, {case.key: {case.origin} for case in positive})
@@ -129,6 +159,12 @@ def main():
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--online", action="store_true", help="Generate fresh training queries every epoch")
+    parser.add_argument("--bank-from", type=lambda p: Path(p).resolve(),
+                        help="Reuse start-data.pt and step-data.pt from a fixed-bank run")
+    parser.add_argument("--vectors-from", type=lambda p: Path(p).resolve(),
+                        help="Initialize the vertex table from this results directory")
+    parser.add_argument("--embedding-lr", type=float,
+                        help="Train a separate vertex table for each policy with this learning rate")
     parser.add_argument("--distances", type=int, nargs="+", default=(1, 3, 6, 12, 20, 28))
     parser.add_argument("--milestones", type=int, nargs="+", default=(12, 50, 100, 250, 500, 1000))
     parser.add_argument("--seconds", type=float, default=.5)
@@ -144,6 +180,10 @@ def main():
                               online_teacher_queries=4).items():
         parser.add_argument(f"--{name.replace('_', '-')}", type=int, default=default)
     args = parser.parse_args()
+    if args.bank_from and args.online:
+        parser.error("--bank-from requires fixed-bank training")
+    if args.embedding_lr is not None and not 0 < args.embedding_lr < float("inf"):
+        parser.error("--embedding-lr must be finite and positive")
     if not (0 < args.pivots < 32 and 0 < min(args.distances) <= max(args.distances) <= 32-args.pivots
             and len(set(args.distances)) == len(args.distances)
             and args.width >= 16 and args.width % 4 == 0 and args.vector_width >= 16
