@@ -38,13 +38,13 @@ GraphSAGE и обучаемые эмбеддинги идентификатор�
 
 ## Запуск на Dexter
 
-Бандл содержит ветку и её историю. Передайте его на Dexter и выполните этот блок в серверном терминале. Для `GPU` укажите свободный физический индекс из `nvidia-smi`.
+Выполните этот блок на Dexter. Для `GPU` укажите свободный физический индекс из `nvidia-smi`.
 
 ```bash
 BASE="$HOME/subgraph_isomorphism-git"
 WORKTREE="$HOME/subgraph_isomorphism-state-value"
-git -C "$BASE" fetch "$HOME/wikics-state-value.bundle" refs/heads/codex/wikics-state-value
-git -C "$BASE" worktree add --detach "$WORKTREE" FETCH_HEAD
+git -C "$BASE" fetch origin experiments/wikics-state-value
+git -C "$BASE" worktree add --detach "$WORKTREE" af7af58d827186219f476f7f93bc3d14efe3eab3
 cd "$WORKTREE"
 mkdir -p data/raw
 ln -s "$BASE/data/raw/wikics.json" data/raw/wikics.json

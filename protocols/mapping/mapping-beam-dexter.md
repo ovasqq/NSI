@@ -15,8 +15,8 @@
 
 ```bash
 cd "$HOME/subgraph_isomorphism-state-value"
-git fetch origin codex/wikics-state-value &&
-git switch --detach FETCH_HEAD
+git fetch origin experiments/wikics-mapping-beam &&
+git switch --detach 0d3be83bef9726eb3491cd22e10d215a8974bcd4
 nvidia-smi
 tmux new -s wikics-mapping-beam -c "$PWD"
 ```

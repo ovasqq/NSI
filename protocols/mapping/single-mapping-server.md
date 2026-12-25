@@ -33,8 +33,8 @@
 
 ```bash
 cd "$HOME/subgraph_isomorphism-state-value" &&
-git fetch origin codex/wikics-state-value &&
-git switch --detach FETCH_HEAD &&
+git fetch origin experiments/wikics-single-moves &&
+git switch --detach ec734f4dc67a330f979fcfffceab9c2c2a4d182e &&
 tmux new -s wikics-single-mapping -c "$PWD"
 ```
 

@@ -3,7 +3,7 @@
 > Снимок протокола из `c87705d`. [Оригинал в этой ревизии](https://github.com/ovasqq/NSI/blob/c87705d1ec2ba7a791d41492e2caaa4c0b9af08e/documentation/guides/dexter-server-runbook.md)
 
 
-Ветку и лаунчер выбирайте по [карте веток](https://github.com/ovasqq/NSI/blob/c87705d1ec2ba7a791d41492e2caaa4c0b9af08e/documentation/git-branches.md). Отчёты по экспериментам собраны в [оглавлении](https://github.com/ovasqq/NSI/blob/c87705d1ec2ba7a791d41492e2caaa4c0b9af08e/documentation/index.md).
+Ветку и лаунчер выбирайте по [карте веток](https://github.com/ovasqq/NSI/blob/docs/server-protocols/experiments.md). Отчёты по экспериментам собраны в [оглавлении](https://github.com/ovasqq/NSI/blob/docs/research/README.md).
 
 ## Кто выполняет серверные действия
 
@@ -41,7 +41,7 @@
 
 ## Обычный рабочий процесс
 
-1. Выберите ветку и лаунчер по [карте веток](https://github.com/ovasqq/NSI/blob/c87705d1ec2ba7a791d41492e2caaa4c0b9af08e/documentation/git-branches.md).
+1. Выберите ветку и лаунчер по [карте веток](https://github.com/ovasqq/NSI/blob/docs/server-protocols/experiments.md).
 2. Проверьте локальный diff и тесты. В коммит включайте явный список файлов эксперимента. Публикуйте проверенный коммит в согласованную ветку.
 3. На Dexter выполните `git fetch` и подготовьте отдельное рабочее дерево. Для уже чистой копии на нужной ветке подходит `git pull --ff-only`.
 4. Запустите эксперимент в `tmux`, укажите рабочий Python, GPU и каталог вывода.

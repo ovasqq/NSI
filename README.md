@@ -4,6 +4,8 @@
 
 Из карты или протокола возьмите SHA и создайте под него отдельное рабочее дерево. Команды запуска выполняются в дереве с кодом эксперимента. Перед запуском проверьте GPU, граф и чекпойнт. Сохраните SHA и каталог результатов.
 
+[Отчёты и общий справочник NSI](https://github.com/ovasqq/NSI/tree/docs/research).
+
 ## Окружение Dexter
 
 - [Работа с сервером Dexter](protocols/dexter/dexter-server-runbook.md) · `c87705d`
@@ -24,7 +26,6 @@
 
 ## NeuGN
 
-- [NELL и DBLP. Протокол обучения и поиска](protocols/neugn/NELL_DBLP_BENCH.md) · `598f51f`
 - [NELL и DBLP. Протокол обучения и поиска](protocols/neugn/neugn-training-and-search-nell-dblp.md) · `1819cac`
 
 ## NELL
@@ -45,7 +46,6 @@
 - [WikiCS — совместное ранжирование и выбор проверок на всей глубине DFS](protocols/wikics/joint-ranking-and-checks-protocol.md) · `1819cac`
 - [Передача контекста по NeuGN и остаточному Transformer](protocols/wikics/residual-pair-transformer-handoff.md) · `1819cac`
 - [WikiCS · обучение выбора тройки для доказательства противоречия](protocols/wikics/triple-and-subset-selector-training.md) · `1819cac`
-- [WikiCS · обучение выбора тройки для доказательства противоречия](protocols/wikics/WIKICS_TRIPLE_SEARCH.md) · `1819cac`
 
 ## Достраивание вложений
 
@@ -67,4 +67,4 @@
 - [`GPU_SELECTOR_PILOT.md`](https://github.com/ovasqq/NSI/blob/e8b9a40fc0ce00ca1a05c97da3e4e4b6dd0096a3/GPU_SELECTOR_PILOT.md)
 - [`WIKICS_JOINT_SEARCH_PLAN.md`](https://github.com/ovasqq/NSI/blob/e8b9a40fc0ce00ca1a05c97da3e4e4b6dd0096a3/WIKICS_JOINT_SEARCH_PLAN.md)
 - [`WIKICS_ARCHITECTURE_NIGHT.md`](https://github.com/ovasqq/NSI/blob/598f51fed598e1388c62a5d82910f2a64fd79e23/WIKICS_ARCHITECTURE_NIGHT.md)
-- [`DBLP_BRANCH_SELECTOR_BENCH_RESULTS.md`](https://github.com/ovasqq/NSI/blob/c0908c6895f9d4ea1ba6049517bcb27893db285a/documentation/DBLP_BRANCH_SELECTOR_BENCH_RESULTS.md)
+- [`DBLP_BRANCH_SELECTOR_BENCH_RESULTS.md`](https://github.com/ovasqq/NSI/blob/docs/research/documentation/DBLP_BRANCH_SELECTOR_BENCH_RESULTS.md)

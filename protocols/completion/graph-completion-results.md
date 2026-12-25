@@ -43,7 +43,7 @@
 
 ## Воспроизведение и артефакты
 
-Команды выполняются из отдельного рабочего дерева на ревизии прогона. [Карта веток](https://github.com/ovasqq/NSI/blob/1819caca5caa6f36d15b868c2edb7935bc4bba07/documentation/git-branches.md) · [Руководство Dexter](../dexter/dexter-server-runbook.md)
+Команды выполняются из отдельного рабочего дерева на ревизии прогона. [Карта веток](https://github.com/ovasqq/NSI/blob/docs/server-protocols/experiments.md) · [Руководство Dexter](../dexter/dexter-server-runbook.md)
 
 ```bash
 # WikiCS, 29360cd

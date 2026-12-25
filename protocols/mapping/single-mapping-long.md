@@ -26,8 +26,8 @@
 
 ```bash
 cd "$HOME/subgraph_isomorphism-state-value" &&
-git fetch origin codex/wikics-state-value &&
-git switch --detach FETCH_HEAD &&
+git fetch origin experiments/wikics-long-training &&
+git switch --detach d3dcad97919b83f15a2acead839696cb9f00e582 &&
 tmux new -s wikics-single-long -c "$PWD"
 ```
 
@@ -58,8 +58,8 @@ RESUME=1 GPU=0 TAG=wikics_single_mapping_32_e1000 bash experiments/launch_wikics
 ```bash
 BASE="$HOME/subgraph_isomorphism-git"
 ONLINE="$HOME/subgraph_isomorphism-online"
-git -C "$BASE" fetch origin codex/wikics-state-value &&
-git -C "$BASE" worktree add --detach "$ONLINE" FETCH_HEAD &&
+git -C "$BASE" fetch origin experiments/wikics-online-training &&
+git -C "$BASE" worktree add --detach "$ONLINE" c87705d1ec2ba7a791d41492e2caaa4c0b9af08e &&
 mkdir -p "$ONLINE/data/raw" &&
 ln -s "$BASE/data/raw/wikics.json" "$ONLINE/data/raw/wikics.json" &&
 tmux new -s wikics-single-online -c "$ONLINE"

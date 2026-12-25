@@ -53,7 +53,7 @@ tmux new -s pathlad-five-15min -c "$HOME/subgraph_isomorphism-pathlad-five" \
   'GPU=0 PYTHON="$HOME/subgraph_isomorphism-git/.venv-gpu/bin/python" OUT=/raid/ovasqq/neugn-runs/pathlad-five-15min bash experiments/launch_pathlad_five.sh'
 ```
 
-Для продолжения прерванного прогона используйте то же дерево, GPU, настройки и `OUT`. Для замера на новой версии кода сначала обновите отдельное дерево по [руководству Dexter](../dexter/dexter-server-runbook.md#отдельное-рабочее-дерево) и выберите новый `OUT`. [Карта веток](https://github.com/ovasqq/NSI/blob/ee5c8ede69adc3939a799bba01533ec73cb191bd/documentation/git-branches.md)
+Для продолжения прерванного прогона используйте то же дерево, GPU, настройки и `OUT`. Для замера на новой версии кода сначала обновите отдельное дерево по [руководству Dexter](../dexter/dexter-server-runbook.md#отдельное-рабочее-дерево) и выберите новый `OUT`. [Карта веток](https://github.com/ovasqq/NSI/blob/docs/server-protocols/experiments.md)
 
 Из другого терминала можно следить за тем же запуском.
 
