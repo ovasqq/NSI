@@ -31,6 +31,7 @@
 - [NELL Frontier. Результаты `nell_frontier_q8WLSdGz`](https://github.com/ovasqq/NSI/blob/docs/server-protocols/protocols/nell/frontier-check-policies-results.md)
 
 ## WikiCS
+- [WikiCS-32. Раздельные эмбеддинги для старта и хода](documentation/experiments/wikics/trainable-embeddings.md)
 
 - [WikiCS-32. Длительное обучение и аудит двух голов политики](https://github.com/ovasqq/NSI/blob/docs/server-protocols/protocols/mapping/single-mapping-long.md)
 - [Серверный протокол диагностики обучаемого старта, шага и пивотов](https://github.com/ovasqq/NSI/blob/docs/server-protocols/protocols/mapping/single-mapping-server.md)
